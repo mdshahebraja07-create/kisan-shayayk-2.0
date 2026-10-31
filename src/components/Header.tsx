@@ -1,5 +1,5 @@
 import React from 'react';
-import { Sprout, Globe, ShieldAlert, PhoneCall, FileText, CheckCircle2, UserCheck, HelpCircle, Database } from 'lucide-react';
+import { Home, Sprout, Globe, ShieldAlert, PhoneCall, FileText, CheckCircle2, UserCheck, HelpCircle, Database } from 'lucide-react';
 import { LanguageConfig } from '../types/languages';
 import { PWAInstallButton } from './PWAInstallButton';
 import { AnimatedArrow } from './common/AnimatedArrow';
@@ -7,8 +7,8 @@ import { AnimatedArrow } from './common/AnimatedArrow';
 interface HeaderProps {
   currentLanguage: LanguageConfig;
   onOpenLanguageModal: () => void;
-  activeTab: 'chat' | 'tickets' | 'expert' | 'helpline' | 'schemes' | 'visuals' | '3d_plant' | 'science' | 'weather';
-  setActiveTab: (tab: 'chat' | 'tickets' | 'expert' | 'helpline' | 'schemes' | 'visuals' | '3d_plant' | 'science' | 'weather') => void;
+  activeTab: 'home' | 'chat' | 'tickets' | 'expert' | 'helpline' | 'schemes' | 'visuals' | '3d_plant' | 'science' | 'weather';
+  setActiveTab: (tab: 'home' | 'chat' | 'tickets' | 'expert' | 'helpline' | 'schemes' | 'visuals' | '3d_plant' | 'science' | 'weather') => void;
   onOpenDemoGuide: () => void;
   openTicketsCount: number;
   onOpenLiveVoice?: () => void;
@@ -31,7 +31,7 @@ export const Header: React.FC<HeaderProps> = ({
         <div className="flex items-center justify-between h-18">
           {/* Logo & Branding */}
           <div 
-            onClick={() => setActiveTab('chat')} 
+            onClick={() => setActiveTab('home')} 
             className="flex items-center space-x-3 cursor-pointer group"
           >
             <div className="w-11 h-11 rounded-2xl bg-gradient-to-br from-emerald-600 to-green-700 flex items-center justify-center text-white shadow-md shadow-emerald-600/20 group-hover:scale-105 transition-transform">
@@ -55,8 +55,20 @@ export const Header: React.FC<HeaderProps> = ({
           {/* Navigation Tabs */}
           <div className="hidden lg:flex items-center space-x-1 bg-emerald-50/80 p-1 rounded-xl border border-emerald-100/60">
             <button
+              onClick={() => setActiveTab('home')}
+              className={`px-3 py-1.5 rounded-lg text-xs xl:text-sm font-semibold transition-all flex items-center space-x-1.5 cursor-pointer ${
+                activeTab === 'home'
+                  ? 'bg-emerald-700 text-white shadow-xs'
+                  : 'text-gray-700 hover:text-emerald-800 hover:bg-emerald-100/70'
+              }`}
+            >
+              <Home className="w-4 h-4" />
+              <span>Home</span>
+            </button>
+
+            <button
               onClick={() => setActiveTab('chat')}
-              className={`px-3 py-1.5 rounded-lg text-xs xl:text-sm font-semibold transition-all flex items-center space-x-1.5 ${
+              className={`px-3 py-1.5 rounded-lg text-xs xl:text-sm font-semibold transition-all flex items-center space-x-1.5 cursor-pointer ${
                 activeTab === 'chat'
                   ? 'bg-emerald-700 text-white shadow-xs'
                   : 'text-gray-700 hover:text-emerald-800 hover:bg-emerald-100/70'
@@ -228,8 +240,16 @@ export const Header: React.FC<HeaderProps> = ({
         {/* Mobile Navigation Bar */}
         <div className="flex lg:hidden items-center justify-between py-2 border-t border-emerald-100/70 overflow-x-auto space-x-2 text-xs">
           <button
+            onClick={() => setActiveTab('home')}
+            className={`px-2.5 py-1 rounded-lg font-medium whitespace-nowrap cursor-pointer ${
+              activeTab === 'home' ? 'bg-emerald-700 text-white' : 'text-gray-700'
+            }`}
+          >
+            Home
+          </button>
+          <button
             onClick={() => setActiveTab('chat')}
-            className={`px-2.5 py-1 rounded-lg font-medium whitespace-nowrap ${
+            className={`px-2.5 py-1 rounded-lg font-medium whitespace-nowrap cursor-pointer ${
               activeTab === 'chat' ? 'bg-emerald-700 text-white' : 'text-gray-700'
             }`}
           >

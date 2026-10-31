@@ -16,6 +16,7 @@ import { AgriWeatherTracker } from './components/AgriWeatherTracker';
 import { LiveVoiceModal } from './components/LiveVoiceModal';
 import { OfflineIndicator } from './components/OfflineIndicator';
 import { DatabaseStatusModal } from './components/DatabaseStatusModal';
+import { HomePage } from './components/HomePage';
 import { TapRippleProvider } from './components/common/TapRippleProvider';
 import { getTickets, TICKET_EVENTS } from './db/ticketRepository';
 import { ALL_LANGUAGES, getLanguageByCode } from './config/languages';
@@ -30,10 +31,10 @@ export default function App() {
     return saved ? getLanguageByCode(saved) : ALL_LANGUAGES[0];
   });
 
-  // Active view tab
+  // Active view tab (defaults to clear vision Home Page)
   const [activeTab, setActiveTab] = useState<
-    'chat' | 'tickets' | 'expert' | 'helpline' | 'schemes' | 'visuals' | '3d_plant' | 'science' | 'weather'
-  >('chat');
+    'home' | 'chat' | 'tickets' | 'expert' | 'helpline' | 'schemes' | 'visuals' | '3d_plant' | 'science' | 'weather'
+  >('home');
 
   // Modals
   const [isLanguageModalOpen, setIsLanguageModalOpen] = useState(false);
@@ -158,6 +159,25 @@ export default function App() {
 
       {/* Main Content Area */}
       <main className="flex-1 w-full max-w-7xl mx-auto px-2 sm:px-4 lg:px-6">
+        {activeTab === 'home' && (
+          <HomePage
+            currentLanguage={currentLanguage}
+            onOpenLanguageModal={() => setIsLanguageModalOpen(true)}
+            onStartChat={(prompt) => {
+              if (prompt) setExternalSeedQuery(prompt);
+              setActiveTab('chat');
+            }}
+            onOpenCropScanner={() => setIsCropModalOpen(true)}
+            onOpenLiveVoice={() => setIsLiveVoiceOpen(true)}
+            onOpenWeather={() => setActiveTab('weather')}
+            onOpenTickets={() => setActiveTab('tickets')}
+            onOpenSchemes={() => setActiveTab('schemes')}
+            onOpen3DPlant={() => setActiveTab('3d_plant')}
+            onOpenBioScience={() => setActiveTab('science')}
+            onOpenHelpline={() => setActiveTab('helpline')}
+          />
+        )}
+
         {activeTab === 'chat' && (
           <FarmerChat
             currentLanguage={currentLanguage}
