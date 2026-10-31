@@ -1,17 +1,16 @@
 import React, { useState, useEffect } from 'react';
-import { Header } from './components/Header';
+import { Header, NavTab, UserMode } from './components/Header';
 import { LanguageModal } from './components/LanguageModal';
 import { FarmerChat } from './components/FarmerChat';
 import { CropImageModal } from './components/CropImageModal';
+import { CropScannerView } from './components/CropScannerView';
+import { AIVoiceAssistantView } from './components/AIVoiceAssistantView';
+import { SchemesAndCalendarView } from './components/SchemesAndCalendarView';
+import { ExpertSupportView } from './components/ExpertSupportView';
+import { AboutUsView } from './components/AboutUsView';
 import { EscalationModal } from './components/EscalationModal';
-import { TicketTrackerModal } from './components/TicketTrackerModal';
-import { ExpertDashboard } from './components/ExpertDashboard';
-import { HelplineSimulatorModal } from './components/HelplineSimulatorModal';
-import { MandiAndSchemesModal } from './components/MandiAndSchemesModal';
 import { DemoGuideModal } from './components/DemoGuideModal';
-import { RealisticCropVisualizer } from './components/RealisticCropVisualizer';
 import { AgriPlant3DScene } from './components/AgriPlant3DScene';
-import { BioScienceLab } from './components/BioScienceLab';
 import { AgriWeatherTracker } from './components/AgriWeatherTracker';
 import { LiveVoiceModal } from './components/LiveVoiceModal';
 import { OfflineIndicator } from './components/OfflineIndicator';
@@ -31,10 +30,11 @@ export default function App() {
     return saved ? getLanguageByCode(saved) : ALL_LANGUAGES[0];
   });
 
-  // Active view tab (defaults to clear vision Home Page)
-  const [activeTab, setActiveTab] = useState<
-    'home' | 'chat' | 'tickets' | 'expert' | 'helpline' | 'schemes' | 'visuals' | '3d_plant' | 'science' | 'weather'
-  >('home');
+  // Active view tab (defaults to Home Page)
+  const [activeTab, setActiveTab] = useState<NavTab>('home');
+
+  // User Mode: Farmer Mode vs Expert Mode
+  const [userMode, setUserMode] = useState<UserMode>('farmer');
 
   // Modals
   const [isLanguageModalOpen, setIsLanguageModalOpen] = useState(false);
@@ -43,6 +43,7 @@ export default function App() {
   const [isDemoGuideOpen, setIsDemoGuideOpen] = useState(false);
   const [isLiveVoiceOpen, setIsLiveVoiceOpen] = useState(false);
   const [isDatabaseModalOpen, setIsDatabaseModalOpen] = useState(false);
+  const [is3DPlantLabOpen, setIs3DPlantLabOpen] = useState(false);
 
   // Escalation flow state
   const [escalationSummary, setEscalationSummary] = useState('');
@@ -54,7 +55,7 @@ export default function App() {
   const [selectedTicketId, setSelectedTicketId] = useState<string | null>('KS-2026-8492');
   const [openTicketsCount, setOpenTicketsCount] = useState(3);
 
-  // Seed query for assistant (from Schemes, Bio-Science, or Demo Guide)
+  // Seed query for assistant
   const [externalSeedQuery, setExternalSeedQuery] = useState<string | null>(null);
 
   // Refresh ticket count using the dual persistence repository
@@ -118,220 +119,249 @@ export default function App() {
     scenario: 'tomato_blight' | 'wheat_rust' | 'pm_kisan' | 'expert_portal' | 'helpline'
   ) => {
     if (scenario === 'tomato_blight') {
-      setActiveTab('chat');
-      setIsCropModalOpen(true);
+      setActiveTab('crop_doctor');
     } else if (scenario === 'wheat_rust') {
       setActiveTab('chat');
       setExternalSeedQuery('मेरी गेहूं की फसल में पत्तियों पर पीले रंग की धारियां पड़ रही हैं और पौधे सूख रहे हैं। क्या यह रतुआ रोग (Yellow Rust) है? कृपया तुरंत विशेषज्ञ सलाह दें।');
     } else if (scenario === 'pm_kisan') {
-      setActiveTab('chat');
-      setExternalSeedQuery('What are the official eligibility guidelines and next instalment date for PM-KISAN scheme?');
+      setActiveTab('schemes');
     } else if (scenario === 'expert_portal') {
-      setActiveTab('expert');
+      setUserMode('expert');
+      setActiveTab('expert_support');
     } else if (scenario === 'helpline') {
-      setActiveTab('helpline');
+      setActiveTab('voice_assistant');
     }
   };
 
   return (
     <TapRippleProvider>
-      <div className="min-h-screen bg-stone-100 flex flex-col font-sans text-gray-900 selection:bg-emerald-500 selection:text-white">
-        {/* Header */}
+      <div className="min-h-screen bg-stone-100 flex flex-col font-sans text-stone-900 selection:bg-emerald-600 selection:text-white">
+        {/* Header with 8 Canonical Navigation Sections */}
         <Header
           currentLanguage={currentLanguage}
           onOpenLanguageModal={() => setIsLanguageModalOpen(true)}
           activeTab={activeTab}
           setActiveTab={setActiveTab}
-          onOpenDemoGuide={() => setIsDemoGuideOpen(true)}
+          userMode={userMode}
+          setUserMode={setUserMode}
           openTicketsCount={openTicketsCount}
           onOpenLiveVoice={() => setIsLiveVoiceOpen(true)}
           onOpenDatabaseModal={() => setIsDatabaseModalOpen(true)}
         />
 
-      {/* Offline Connectivity Status & Emergency Hub Indicator */}
-      <OfflineIndicator
-        currentLanguage={currentLanguage}
-        onOpenTicketTracker={(ticketId) => {
-          setSelectedTicketId(ticketId);
-          setActiveTab('tickets');
-        }}
-      />
+        {/* Offline Connectivity Status & Emergency Hub Indicator */}
+        <OfflineIndicator
+          currentLanguage={currentLanguage}
+          onOpenTicketTracker={(ticketId) => {
+            setSelectedTicketId(ticketId);
+            setActiveTab('expert_support');
+          }}
+        />
 
-      {/* Main Content Area */}
-      <main className="flex-1 w-full max-w-7xl mx-auto px-2 sm:px-4 lg:px-6">
-        {activeTab === 'home' && (
-          <HomePage
-            currentLanguage={currentLanguage}
-            onOpenLanguageModal={() => setIsLanguageModalOpen(true)}
-            onStartChat={(prompt) => {
-              if (prompt) setExternalSeedQuery(prompt);
-              setActiveTab('chat');
-            }}
-            onOpenCropScanner={() => setIsCropModalOpen(true)}
-            onOpenLiveVoice={() => setIsLiveVoiceOpen(true)}
-            onOpenWeather={() => setActiveTab('weather')}
-            onOpenTickets={() => setActiveTab('tickets')}
-            onOpenSchemes={() => setActiveTab('schemes')}
-            onOpen3DPlant={() => setActiveTab('3d_plant')}
-            onOpenBioScience={() => setActiveTab('science')}
-            onOpenHelpline={() => setActiveTab('helpline')}
-          />
-        )}
-
-        {activeTab === 'chat' && (
-          <FarmerChat
-            currentLanguage={currentLanguage}
-            onOpenCropModal={() => setIsCropModalOpen(true)}
-            onOpenEscalationModal={(summary, img) => {
-              if (summary) setEscalationSummary(summary);
-              if (img) setEscalationImage(img);
-              setIsEscalationModalOpen(true);
-            }}
-            onOpenTicketTracker={(ticketId) => {
-              setSelectedTicketId(ticketId);
-              setActiveTab('tickets');
-            }}
-            externalSeedQuery={externalSeedQuery}
-            onClearExternalSeedQuery={() => setExternalSeedQuery(null)}
-            onOpenLiveVoice={() => setIsLiveVoiceOpen(true)}
-            onOpenRealisticVisualizer={() => setActiveTab('visuals')}
-            onOpen3DPlant={() => setActiveTab('3d_plant')}
-            onOpenBioScience={() => setActiveTab('science')}
-            onOpenWeather={() => setActiveTab('weather')}
-          />
-        )}
-
-        {activeTab === 'weather' && (
-          <AgriWeatherTracker
-            currentLanguage={currentLanguage}
-            onAskAIAboutWeather={(prompt: string) => {
-              setExternalSeedQuery(prompt);
-              setActiveTab('chat');
-            }}
-          />
-        )}
-
-        {activeTab === 'visuals' && (
-          <RealisticCropVisualizer
-            currentLanguage={currentLanguage}
-            onAskAIAboutDisease={(prompt: string) => {
-              setExternalSeedQuery(prompt);
-              setActiveTab('chat');
-            }}
-            onOpen3DPlant={() => setActiveTab('3d_plant')}
-            onOpenBioScience={() => setActiveTab('science')}
-          />
-        )}
-
-        {activeTab === '3d_plant' && (
-          <div className="py-6">
-            <AgriPlant3DScene
+        {/* Main Content Area */}
+        <main className="flex-1 w-full max-w-7xl mx-auto px-2 sm:px-4 lg:px-6">
+          {/* 1. Home */}
+          {activeTab === 'home' && (
+            <HomePage
               currentLanguage={currentLanguage}
-              onConsultAI={(query: string) => {
-                setExternalSeedQuery(query);
+              onOpenLanguageModal={() => setIsLanguageModalOpen(true)}
+              onStartChat={(prompt) => {
+                if (prompt) setExternalSeedQuery(prompt);
                 setActiveTab('chat');
               }}
-              onTriggerEscalation={(part: string, symptom: string) => {
-                setEscalationCrop('Wheat');
-                setEscalationSummary(`3D Inspection on ${part}: ${symptom}`);
+              onOpenCropDoctor={() => setActiveTab('crop_doctor')}
+              onOpenVoiceAssistant={() => setActiveTab('voice_assistant')}
+              onOpenWeather={() => setActiveTab('weather')}
+              onOpenSchemes={() => setActiveTab('schemes')}
+              onOpenExpertSupport={() => setActiveTab('expert_support')}
+              onOpenAboutUs={() => setActiveTab('about')}
+            />
+          )}
+
+          {/* 2. AI Farming Assistant */}
+          {activeTab === 'chat' && (
+            <FarmerChat
+              currentLanguage={currentLanguage}
+              onOpenCropModal={() => setIsCropModalOpen(true)}
+              onOpenEscalationModal={(summary, img) => {
+                if (summary) setEscalationSummary(summary);
+                if (img) setEscalationImage(img);
                 setIsEscalationModalOpen(true);
               }}
+              onOpenTicketTracker={(ticketId) => {
+                setSelectedTicketId(ticketId);
+                setActiveTab('expert_support');
+              }}
+              externalSeedQuery={externalSeedQuery}
+              onClearExternalSeedQuery={() => setExternalSeedQuery(null)}
+              onOpenLiveVoice={() => setIsLiveVoiceOpen(true)}
+              onOpenRealisticVisualizer={() => setActiveTab('crop_doctor')}
+              onOpen3DPlant={() => setIs3DPlantLabOpen(true)}
+              onOpenBioScience={() => setActiveTab('schemes')}
+              onOpenWeather={() => setActiveTab('weather')}
             />
+          )}
+
+          {/* 3. Crop Doctor (Image Analysis) */}
+          {activeTab === 'crop_doctor' && (
+            <CropScannerView
+              currentLanguage={currentLanguage}
+              onTriggerEscalation={handleTriggerEscalation}
+              onConsultAIInChat={(prompt: string) => {
+                setExternalSeedQuery(prompt);
+                setActiveTab('chat');
+              }}
+            />
+          )}
+
+          {/* 4. Voice Assistant */}
+          {activeTab === 'voice_assistant' && (
+            <AIVoiceAssistantView
+              currentLanguage={currentLanguage}
+              onOpenLanguageModal={() => setIsLanguageModalOpen(true)}
+              onEscalateToExpert={(summary) => {
+                setEscalationCrop('Crop Inquiry');
+                setEscalationSummary(summary);
+                setIsEscalationModalOpen(true);
+              }}
+              onAskChatbot={(prompt) => {
+                setExternalSeedQuery(prompt);
+                setActiveTab('chat');
+              }}
+            />
+          )}
+
+          {/* 5. Weather & Advisory */}
+          {activeTab === 'weather' && (
+            <AgriWeatherTracker
+              currentLanguage={currentLanguage}
+              onAskAIAboutWeather={(prompt: string) => {
+                setExternalSeedQuery(prompt);
+                setActiveTab('chat');
+              }}
+            />
+          )}
+
+          {/* 6. Government Schemes & Crop Calendar */}
+          {activeTab === 'schemes' && (
+            <SchemesAndCalendarView
+              currentLanguage={currentLanguage}
+              onAskAboutScheme={(schemeName) => {
+                setActiveTab('chat');
+                setExternalSeedQuery(`Please provide eligibility, required documents, and benefit details for ${schemeName} in ${currentLanguage.name}.`);
+              }}
+              onAskAboutCropStage={(prompt) => {
+                setActiveTab('chat');
+                setExternalSeedQuery(prompt);
+              }}
+            />
+          )}
+
+          {/* 7. Expert Support (Farmer Tracking + Expert Portal) */}
+          {activeTab === 'expert_support' && (
+            <ExpertSupportView
+              currentLanguage={currentLanguage}
+              selectedTicketId={selectedTicketId}
+              onSelectTicket={(id) => setSelectedTicketId(id)}
+              onTriggerNewEscalation={() => setIsEscalationModalOpen(true)}
+              initialMode={userMode}
+            />
+          )}
+
+          {/* 8. About Us */}
+          {activeTab === 'about' && (
+            <AboutUsView
+              onNavigateToTab={(tab) => setActiveTab(tab)}
+              onOpen3DPlantPreview={() => setIs3DPlantLabOpen(true)}
+            />
+          )}
+        </main>
+
+        {/* Global Modals */}
+        <LanguageModal
+          isOpen={isLanguageModalOpen}
+          onClose={() => setIsLanguageModalOpen(false)}
+          currentLanguage={currentLanguage}
+          onSelectLanguage={handleSelectLanguage}
+        />
+
+        <CropImageModal
+          isOpen={isCropModalOpen}
+          onClose={() => setIsCropModalOpen(false)}
+          onAnalysisComplete={handleCropAnalysisComplete}
+          onTriggerEscalation={handleTriggerEscalation}
+        />
+
+        <EscalationModal
+          isOpen={isEscalationModalOpen}
+          onClose={() => setIsEscalationModalOpen(false)}
+          currentLanguage={currentLanguage}
+          initialCrop={escalationCrop}
+          initialSummary={escalationSummary}
+          initialImage={escalationImage}
+          initialObservations={escalationObservations}
+          onTicketCreated={handleTicketCreated}
+          onViewTicket={(ticketId) => {
+            setSelectedTicketId(ticketId);
+            setActiveTab('expert_support');
+          }}
+        />
+
+        <DemoGuideModal
+          isOpen={isDemoGuideOpen}
+          onClose={() => setIsDemoGuideOpen(false)}
+          onSelectScenario={handleSelectScenario}
+        />
+
+        {/* Live Voice Modal */}
+        <LiveVoiceModal
+          isOpen={isLiveVoiceOpen}
+          onClose={() => setIsLiveVoiceOpen(false)}
+          currentLanguage={currentLanguage}
+        />
+
+        {/* Persistent Database Status Modal */}
+        <DatabaseStatusModal
+          isOpen={isDatabaseModalOpen}
+          onClose={() => setIsDatabaseModalOpen(false)}
+          onDatabaseChanged={refreshTickets}
+        />
+
+        {/* Secondary Educational Feature: 3D Plant Anatomy Lab (Optional Preview) */}
+        {is3DPlantLabOpen && (
+          <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+            <div className="bg-white rounded-3xl max-w-5xl w-full max-h-[90vh] overflow-y-auto p-6 space-y-4 shadow-2xl border border-stone-200">
+              <div className="flex items-center justify-between pb-3 border-b border-stone-100">
+                <div>
+                  <h3 className="font-bold text-base text-stone-900">3D Plant Anatomy & Physiology (Educational Preview)</h3>
+                  <p className="text-xs text-stone-500">Interactive 3D model for agronomic education</p>
+                </div>
+                <button
+                  onClick={() => setIs3DPlantLabOpen(false)}
+                  className="px-3 py-1.5 bg-stone-100 hover:bg-stone-200 text-stone-800 rounded-xl text-xs font-bold transition-colors cursor-pointer"
+                >
+                  Close Preview
+                </button>
+              </div>
+
+              <AgriPlant3DScene
+                currentLanguage={currentLanguage}
+                onConsultAI={(query: string) => {
+                  setIs3DPlantLabOpen(false);
+                  setExternalSeedQuery(query);
+                  setActiveTab('chat');
+                }}
+                onTriggerEscalation={(part: string, symptom: string) => {
+                  setIs3DPlantLabOpen(false);
+                  setEscalationCrop('Wheat');
+                  setEscalationSummary(`3D Inspection on ${part}: ${symptom}`);
+                  setIsEscalationModalOpen(true);
+                }}
+              />
+            </div>
           </div>
         )}
-
-        {activeTab === 'science' && (
-          <BioScienceLab
-            currentLanguage={currentLanguage}
-            onAskChemicalQuery={(prompt: string) => {
-              setExternalSeedQuery(prompt);
-              setActiveTab('chat');
-            }}
-          />
-        )}
-
-        {activeTab === 'tickets' && (
-          <TicketTrackerModal
-            currentLanguage={currentLanguage}
-            selectedTicketId={selectedTicketId}
-            onSelectTicket={(id) => setSelectedTicketId(id)}
-            onOpenExpertPortal={() => setActiveTab('expert')}
-          />
-        )}
-
-        {activeTab === 'expert' && (
-          <ExpertDashboard
-            onReturnToFarmer={() => setActiveTab('chat')}
-          />
-        )}
-
-        {activeTab === 'helpline' && (
-          <HelplineSimulatorModal
-            currentLanguage={currentLanguage}
-          />
-        )}
-
-        {activeTab === 'schemes' && (
-          <MandiAndSchemesModal
-            currentLanguage={currentLanguage}
-            onAskAboutScheme={(schemeName) => {
-              setActiveTab('chat');
-              setExternalSeedQuery(`Please provide complete eligibility, required documents, and benefit details for ${schemeName} in ${currentLanguage.name}.`);
-            }}
-          />
-        )}
-      </main>
-
-      {/* Modals */}
-      <LanguageModal
-        isOpen={isLanguageModalOpen}
-        onClose={() => setIsLanguageModalOpen(false)}
-        currentLanguage={currentLanguage}
-        onSelectLanguage={handleSelectLanguage}
-      />
-
-      <CropImageModal
-        isOpen={isCropModalOpen}
-        onClose={() => setIsCropModalOpen(false)}
-        onAnalysisComplete={handleCropAnalysisComplete}
-        onTriggerEscalation={handleTriggerEscalation}
-      />
-
-      <EscalationModal
-        isOpen={isEscalationModalOpen}
-        onClose={() => setIsEscalationModalOpen(false)}
-        currentLanguage={currentLanguage}
-        initialCrop={escalationCrop}
-        initialSummary={escalationSummary}
-        initialImage={escalationImage}
-        initialObservations={escalationObservations}
-        onTicketCreated={handleTicketCreated}
-        onViewTicket={(ticketId) => {
-          setSelectedTicketId(ticketId);
-          setActiveTab('tickets');
-        }}
-      />
-
-      <DemoGuideModal
-        isOpen={isDemoGuideOpen}
-        onClose={() => setIsDemoGuideOpen(false)}
-        onSelectScenario={handleSelectScenario}
-      />
-
-      {/* Real-time Voice Modal with Gemini 3.8 Live API */}
-      <LiveVoiceModal
-        isOpen={isLiveVoiceOpen}
-        onClose={() => setIsLiveVoiceOpen(false)}
-        currentLanguage={currentLanguage}
-      />
-
-      {/* Persistent Database & Netlify Architecture Modal */}
-      <DatabaseStatusModal
-        isOpen={isDatabaseModalOpen}
-        onClose={() => setIsDatabaseModalOpen(false)}
-        onDatabaseChanged={refreshTickets}
-      />
-    </div>
-  </TapRippleProvider>
+      </div>
+    </TapRippleProvider>
   );
 }

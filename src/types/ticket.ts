@@ -1,10 +1,18 @@
 export type TicketStatus =
   | 'Submitted'
+  | 'Under Review'
+  | 'Expert Assigned'
+  | 'Response Sent'
+  | 'Resolved'
   | 'Awaiting Expert Review'
   | 'Assigned'
   | 'Response Available'
-  | 'Resolved'
-  | 'Closed';
+  | 'Closed'
+  | 'NEW'
+  | 'ASSIGNED'
+  | 'UNDER REVIEW'
+  | 'RESPONSE SENT'
+  | 'RESOLVED';
 
 export type TicketPriority = 'Critical' | 'High' | 'Medium' | 'Low';
 

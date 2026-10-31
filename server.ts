@@ -169,6 +169,7 @@ YOUR OPERATING CONSTITUTION:
 
     res.json({
       reply: replyText,
+      text: replyText,
       uncertaintyScore,
       requiresEscalation,
       escalationReason: requiresEscalation
@@ -192,6 +193,7 @@ YOUR OPERATING CONSTITUTION:
 
     res.json({
       reply: fallbackText,
+      text: fallbackText,
       uncertaintyScore: 35,
       requiresEscalation: isDisease,
       escalationReason: isDisease ? 'Foliar disease symptoms require localized on-ground KVK scientist confirmation.' : undefined,
@@ -1115,7 +1117,7 @@ async function startServer() {
   if (!isProduction) {
     const { createServer: createViteServer } = await import('vite');
     const vite = await createViteServer({
-      server: { middlewareMode: true },
+      server: { middlewareMode: true, hmr: false },
       appType: 'spa',
     });
     app.use(vite.middlewares);

@@ -1,15 +1,44 @@
-import React from 'react';
-import { Home, Sprout, Globe, ShieldAlert, PhoneCall, FileText, CheckCircle2, UserCheck, HelpCircle, Database } from 'lucide-react';
+import React, { useState } from 'react';
+import {
+  Home,
+  MessageSquareText,
+  Scan,
+  Mic,
+  CloudSun,
+  Building2,
+  UserCheck,
+  Info,
+  Globe,
+  Database,
+  Menu,
+  X,
+  Sprout,
+  Lock,
+  Users,
+  Bell
+} from 'lucide-react';
 import { LanguageConfig } from '../types/languages';
 import { PWAInstallButton } from './PWAInstallButton';
-import { AnimatedArrow } from './common/AnimatedArrow';
+
+export type NavTab =
+  | 'home'
+  | 'chat'
+  | 'crop_doctor'
+  | 'voice_assistant'
+  | 'weather'
+  | 'schemes'
+  | 'expert_support'
+  | 'about';
+
+export type UserMode = 'farmer' | 'expert';
 
 interface HeaderProps {
   currentLanguage: LanguageConfig;
   onOpenLanguageModal: () => void;
-  activeTab: 'home' | 'chat' | 'tickets' | 'expert' | 'helpline' | 'schemes' | 'visuals' | '3d_plant' | 'science' | 'weather';
-  setActiveTab: (tab: 'home' | 'chat' | 'tickets' | 'expert' | 'helpline' | 'schemes' | 'visuals' | '3d_plant' | 'science' | 'weather') => void;
-  onOpenDemoGuide: () => void;
+  activeTab: NavTab;
+  setActiveTab: (tab: NavTab) => void;
+  userMode: UserMode;
+  setUserMode: (mode: UserMode) => void;
   openTicketsCount: number;
   onOpenLiveVoice?: () => void;
   onOpenDatabaseModal?: () => void;
@@ -20,306 +49,276 @@ export const Header: React.FC<HeaderProps> = ({
   onOpenLanguageModal,
   activeTab,
   setActiveTab,
-  onOpenDemoGuide,
+  userMode,
+  setUserMode,
   openTicketsCount,
   onOpenLiveVoice,
   onOpenDatabaseModal,
 }) => {
+  const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
+
+  const navItems: {
+    id: NavTab;
+    label: string;
+    icon: React.FC<{ className?: string }>;
+    badge?: number;
+    highlight?: boolean;
+  }[] = [
+    { id: 'home', label: 'Home', icon: Home },
+    { id: 'chat', label: 'AI Farming Assistant', icon: MessageSquareText },
+    { id: 'crop_doctor', label: 'Crop Doctor', icon: Scan },
+    { id: 'voice_assistant', label: 'Voice Assistant', icon: Mic },
+    { id: 'weather', label: 'Weather & Advisory', icon: CloudSun },
+    { id: 'schemes', label: 'Government Schemes', icon: Building2 },
+    { id: 'expert_support', label: 'Expert Support', icon: UserCheck, badge: openTicketsCount, highlight: true },
+    { id: 'about', label: 'About Us', icon: Info },
+  ];
+
+  const handleTabSelect = (tab: NavTab) => {
+    setActiveTab(tab);
+    setIsMobileMenuOpen(false);
+  };
+
+  const handleToggleMode = () => {
+    const nextMode = userMode === 'farmer' ? 'expert' : 'farmer';
+    setUserMode(nextMode);
+    if (nextMode === 'expert') {
+      setActiveTab('expert_support');
+    }
+  };
+
   return (
-    <header className="sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-emerald-100 shadow-xs">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="flex items-center justify-between h-18">
-          {/* Logo & Branding */}
-          <div 
-            onClick={() => setActiveTab('home')} 
-            className="flex items-center space-x-3 cursor-pointer group"
+    <header className="sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-stone-200 shadow-xs">
+      <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8">
+        <div className="flex items-center justify-between h-16 sm:h-18">
+          {/* Logo & Identity */}
+          <div
+            onClick={() => handleTabSelect('home')}
+            className="flex items-center space-x-3 cursor-pointer group shrink-0"
           >
-            <div className="w-11 h-11 rounded-2xl bg-gradient-to-br from-emerald-600 to-green-700 flex items-center justify-center text-white shadow-md shadow-emerald-600/20 group-hover:scale-105 transition-transform">
-              <Sprout className="w-6 h-6 text-emerald-100" />
+            <div className="w-10 h-10 rounded-2xl bg-emerald-800 flex items-center justify-center text-white shadow-sm group-hover:bg-emerald-900 transition-colors">
+              <Sprout className="w-5 h-5 text-emerald-200" />
             </div>
             <div>
               <div className="flex items-center space-x-2">
-                <span className="font-extrabold text-xl tracking-tight text-gray-900 group-hover:text-emerald-800 transition-colors">
-                  Kisan Sahayak <span className="text-emerald-600">AI</span>
+                <span className="font-black text-lg sm:text-xl tracking-tight text-stone-900 group-hover:text-emerald-900 transition-colors">
+                  KISAN SAHAYAK <span className="text-emerald-700">AI</span>
                 </span>
-                <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold bg-emerald-100 text-emerald-800 border border-emerald-200">
-                  किसान सहायक
+                <span className="text-xs font-semibold text-emerald-800 hidden sm:inline">
+                  · किसान सहायक
                 </span>
               </div>
-              <p className="text-xs text-gray-500 hidden sm:block font-medium">
+              <p className="text-[11px] text-stone-500 hidden md:block font-medium">
                 One Call. Every Language. Smarter Farming.
               </p>
             </div>
           </div>
 
-          {/* Navigation Tabs */}
-          <div className="hidden lg:flex items-center space-x-1 bg-emerald-50/80 p-1 rounded-xl border border-emerald-100/60">
-            <button
-              onClick={() => setActiveTab('home')}
-              className={`px-3 py-1.5 rounded-lg text-xs xl:text-sm font-semibold transition-all flex items-center space-x-1.5 cursor-pointer ${
-                activeTab === 'home'
-                  ? 'bg-emerald-700 text-white shadow-xs'
-                  : 'text-gray-700 hover:text-emerald-800 hover:bg-emerald-100/70'
-              }`}
-            >
-              <Home className="w-4 h-4" />
-              <span>Home</span>
-            </button>
+          {/* Desktop Navigation Bar: 8 Canonical Items */}
+          <nav className="hidden xl:flex items-center space-x-1 bg-stone-100/90 p-1 rounded-2xl border border-stone-200/80">
+            {navItems.map((item) => {
+              const Icon = item.icon;
+              const isActive = activeTab === item.id;
+              return (
+                <button
+                  key={item.id}
+                  onClick={() => handleTabSelect(item.id)}
+                  className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all flex items-center space-x-1.5 cursor-pointer relative ${
+                    isActive
+                      ? item.highlight
+                        ? 'bg-amber-600 text-white shadow-xs'
+                        : 'bg-emerald-800 text-white shadow-xs'
+                      : item.highlight
+                      ? 'text-amber-900 hover:bg-amber-100/70'
+                      : 'text-stone-700 hover:text-stone-950 hover:bg-stone-200/70'
+                  }`}
+                >
+                  <Icon className="w-3.5 h-3.5" />
+                  <span>{item.label}</span>
+                  {item.badge !== undefined && item.badge > 0 && (
+                    <span className="ml-0.5 px-1.5 py-0.2 text-[9px] font-black rounded-full bg-amber-500 text-white leading-none">
+                      {item.badge}
+                    </span>
+                  )}
+                </button>
+              );
+            })}
+          </nav>
 
+          {/* Right Action Controls: Mode Switch, Language, Voice CTA, PWA */}
+          <div className="flex items-center space-x-2">
+            {/* User Mode Toggle: Farmer Mode vs Expert Mode */}
             <button
-              onClick={() => setActiveTab('chat')}
-              className={`px-3 py-1.5 rounded-lg text-xs xl:text-sm font-semibold transition-all flex items-center space-x-1.5 cursor-pointer ${
-                activeTab === 'chat'
-                  ? 'bg-emerald-700 text-white shadow-xs'
-                  : 'text-gray-700 hover:text-emerald-800 hover:bg-emerald-100/70'
+              onClick={handleToggleMode}
+              className={`hidden sm:flex items-center space-x-1 px-2.5 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer border ${
+                userMode === 'expert'
+                  ? 'bg-amber-100 border-amber-300 text-amber-950'
+                  : 'bg-emerald-50 border-emerald-200 text-emerald-950 hover:bg-emerald-100'
               }`}
+              title="Switch between Farmer Mode and Expert Portal Mode"
             >
-              <Sprout className="w-4 h-4" />
-              <span>Chatbot</span>
-            </button>
-
-            <button
-              onClick={() => setActiveTab('weather')}
-              className={`px-3 py-1.5 rounded-lg text-xs xl:text-sm font-semibold transition-all flex items-center space-x-1.5 ${
-                activeTab === 'weather'
-                  ? 'bg-emerald-700 text-white shadow-xs'
-                  : 'text-gray-700 hover:text-emerald-800 hover:bg-emerald-100/70'
-              }`}
-            >
-              <ShieldAlert className="w-4 h-4 text-sky-400" />
-              <span>Agri Weather</span>
-            </button>
-
-            <button
-              onClick={() => setActiveTab('visuals')}
-              className={`px-3 py-1.5 rounded-lg text-xs xl:text-sm font-semibold transition-all flex items-center space-x-1.5 ${
-                activeTab === 'visuals'
-                  ? 'bg-emerald-700 text-white shadow-xs'
-                  : 'text-gray-700 hover:text-emerald-800 hover:bg-emerald-100/70'
-              }`}
-            >
-              <CheckCircle2 className="w-4 h-4" />
-              <span>Visuals</span>
-            </button>
-
-            <button
-              onClick={() => setActiveTab('3d_plant')}
-              className={`px-3 py-1.5 rounded-lg text-xs xl:text-sm font-semibold transition-all flex items-center space-x-1.5 ${
-                activeTab === '3d_plant'
-                  ? 'bg-emerald-700 text-white shadow-xs'
-                  : 'text-gray-700 hover:text-emerald-800 hover:bg-emerald-100/70'
-              }`}
-            >
-              <Sprout className="w-4 h-4 text-emerald-300" />
-              <span>3D Plant</span>
-            </button>
-
-            <button
-              onClick={() => setActiveTab('science')}
-              className={`px-3 py-1.5 rounded-lg text-xs xl:text-sm font-semibold transition-all flex items-center space-x-1.5 ${
-                activeTab === 'science'
-                  ? 'bg-emerald-700 text-white shadow-xs'
-                  : 'text-gray-700 hover:text-emerald-800 hover:bg-emerald-100/70'
-              }`}
-            >
-              <ShieldAlert className="w-4 h-4" />
-              <span>Bio-Science</span>
-            </button>
-
-            <button
-              onClick={() => setActiveTab('schemes')}
-              className={`px-3 py-1.5 rounded-lg text-xs xl:text-sm font-semibold transition-all flex items-center space-x-1.5 ${
-                activeTab === 'schemes'
-                  ? 'bg-emerald-700 text-white shadow-xs'
-                  : 'text-gray-700 hover:text-emerald-800 hover:bg-emerald-100/70'
-              }`}
-            >
-              <FileText className="w-4 h-4" />
-              <span>Schemes & Mandi</span>
-            </button>
-
-            <button
-              onClick={() => setActiveTab('tickets')}
-              className={`px-3 py-1.5 rounded-lg text-xs xl:text-sm font-semibold transition-all flex items-center space-x-1.5 relative ${
-                activeTab === 'tickets'
-                  ? 'bg-emerald-700 text-white shadow-xs'
-                  : 'text-gray-700 hover:text-emerald-800 hover:bg-emerald-100/70'
-              }`}
-            >
-              <span>Track Ticket</span>
-              {openTicketsCount > 0 && (
-                <span className="ml-1 px-1.5 py-0.2 text-[10px] font-bold rounded-full bg-amber-500 text-white">
-                  {openTicketsCount}
-                </span>
+              {userMode === 'expert' ? (
+                <>
+                  <Lock className="w-3 h-3 text-amber-700" />
+                  <span>Expert Mode</span>
+                </>
+              ) : (
+                <>
+                  <Users className="w-3 h-3 text-emerald-700" />
+                  <span>Farmer Mode</span>
+                </>
               )}
             </button>
 
+            {/* Farmer Prescription Alert Bell */}
             <button
-              onClick={() => setActiveTab('helpline')}
-              className={`px-3 py-1.5 rounded-lg text-xs xl:text-sm font-semibold transition-all flex items-center space-x-1.5 ${
-                activeTab === 'helpline'
-                  ? 'bg-emerald-700 text-white shadow-xs'
-                  : 'text-gray-700 hover:text-emerald-800 hover:bg-emerald-100/70'
-              }`}
+              onClick={() => setActiveTab('expert_support')}
+              className="relative p-2 bg-stone-100 hover:bg-stone-200 text-stone-700 rounded-xl transition-colors cursor-pointer"
+              title="View Expert Prescriptions & Complaint Alerts"
             >
-              <PhoneCall className="w-4 h-4" />
-              <span>Helpline</span>
+              <Bell className="w-4 h-4 text-amber-700" />
+              <span className="w-2 h-2 rounded-full bg-amber-500 absolute top-1.5 right-1.5 animate-pulse" />
             </button>
 
+            {/* Language Selector */}
             <button
-              onClick={() => setActiveTab('expert')}
-              className={`px-3 py-1.5 rounded-lg text-xs xl:text-sm font-semibold transition-all flex items-center space-x-1.5 ${
-                activeTab === 'expert'
-                  ? 'bg-amber-600 text-white shadow-xs'
-                  : 'text-amber-900 hover:bg-amber-100/80'
-              }`}
+              onClick={onOpenLanguageModal}
+              className="flex items-center space-x-1.5 px-2.5 py-1.5 bg-stone-100 hover:bg-stone-200 text-stone-800 rounded-xl border border-stone-200 text-xs font-medium transition-colors cursor-pointer"
+              title="Change Language (22 Indian Languages + Bhojpuri)"
             >
-              <UserCheck className="w-4 h-4" />
-              <span>Expert Portal</span>
+              <Globe className="w-3.5 h-3.5 text-emerald-700" />
+              <span className="font-bold text-xs">{currentLanguage.nativeName}</span>
             </button>
-          </div>
-
-          {/* Right Action Buttons */}
-          <div className="flex items-center space-x-2 sm:space-x-3">
-            {/* Live Voice Button (Gemini 3.8 Live API) */}
-            {onOpenLiveVoice && (
-              <button
-                onClick={onOpenLiveVoice}
-                className="flex items-center space-x-2 px-3 py-1.5 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white rounded-xl text-xs sm:text-sm font-bold shadow-md shadow-emerald-700/25 transition-transform hover:scale-105 active:scale-95"
-                title="Start Real-time Live Voice Conversation with Gemini 3.8 Live"
-              >
-                <span className="relative flex h-2.5 w-2.5">
-                  <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-200 opacity-75"></span>
-                  <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-white"></span>
-                </span>
-                <span className="hidden sm:inline">Live Voice</span>
-              </button>
-            )}
 
             {/* PWA Install Button */}
             <PWAInstallButton />
 
-            {/* Language Selector Pill */}
-            <button
-              onClick={onOpenLanguageModal}
-              className="flex items-center space-x-2 px-3 py-1.5 bg-emerald-50 hover:bg-emerald-100 text-emerald-900 rounded-xl border border-emerald-200 text-sm font-medium transition-colors shadow-2xs group"
-              title="Change Language (22 Official Indian Languages Available)"
-            >
-              <Globe className="w-4 h-4 text-emerald-600 group-hover:rotate-12 transition-transform" />
-              <div className="text-left leading-tight">
-                <span className="font-bold block text-xs sm:text-sm">{currentLanguage.nativeName}</span>
-                <span className="text-[10px] text-emerald-700 hidden sm:inline">{currentLanguage.name}</span>
-              </div>
-            </button>
-
-            {/* Database & Netlify Architecture Button */}
+            {/* Database & Architecture Status */}
             {onOpenDatabaseModal && (
               <button
                 onClick={onOpenDatabaseModal}
-                className="p-2 sm:px-2.5 sm:py-1.5 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200/80 rounded-xl text-xs font-semibold flex items-center space-x-1.5 transition-transform hover:scale-105 active:scale-95"
-                title="Database & Netlify Deployment Readiness"
+                className="p-1.5 sm:px-2 sm:py-1.5 bg-stone-100 hover:bg-stone-200 text-stone-700 rounded-xl text-xs font-semibold flex items-center space-x-1 transition-colors cursor-pointer"
+                title="Database & Storage Status"
               >
-                <Database className="w-3.5 h-3.5 text-emerald-700 shrink-0" />
+                <Database className="w-3.5 h-3.5 text-stone-600" />
                 <span className="hidden md:inline font-bold">DB</span>
-                <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse hidden sm:inline" />
               </button>
             )}
 
-            {/* Demo Guide Button */}
+            {/* Mobile Hamburger Menu */}
             <button
-              onClick={onOpenDemoGuide}
-              className="p-2 sm:px-2.5 sm:py-1.5 bg-gray-100 hover:bg-gray-200 text-gray-700 rounded-xl text-xs font-semibold flex items-center space-x-1 transition-transform hover:scale-105 active:scale-95"
-              title="Judge & Tester Demo Guide"
+              onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
+              className="xl:hidden p-2 text-stone-700 hover:text-stone-900 hover:bg-stone-100 rounded-xl transition-colors cursor-pointer"
+              aria-label="Toggle mobile menu"
             >
-              <HelpCircle className="w-4 h-4 text-emerald-700" />
-              <span className="hidden sm:inline">Guide</span>
+              {isMobileMenuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
             </button>
           </div>
         </div>
 
-        {/* Mobile Navigation Bar */}
-        <div className="flex lg:hidden items-center justify-between py-2 border-t border-emerald-100/70 overflow-x-auto space-x-2 text-xs">
-          <button
-            onClick={() => setActiveTab('home')}
-            className={`px-2.5 py-1 rounded-lg font-medium whitespace-nowrap cursor-pointer ${
-              activeTab === 'home' ? 'bg-emerald-700 text-white' : 'text-gray-700'
-            }`}
-          >
-            Home
-          </button>
-          <button
-            onClick={() => setActiveTab('chat')}
-            className={`px-2.5 py-1 rounded-lg font-medium whitespace-nowrap cursor-pointer ${
-              activeTab === 'chat' ? 'bg-emerald-700 text-white' : 'text-gray-700'
-            }`}
-          >
-            Chatbot
-          </button>
-          <button
-            onClick={() => setActiveTab('weather')}
-            className={`px-2.5 py-1 rounded-lg font-medium whitespace-nowrap ${
-              activeTab === 'weather' ? 'bg-emerald-700 text-white' : 'text-gray-700'
-            }`}
-          >
-            Agri Weather
-          </button>
-          <button
-            onClick={() => setActiveTab('visuals')}
-            className={`px-2.5 py-1 rounded-lg font-medium whitespace-nowrap ${
-              activeTab === 'visuals' ? 'bg-emerald-700 text-white' : 'text-gray-700'
-            }`}
-          >
-            Visuals
-          </button>
-          <button
-            onClick={() => setActiveTab('3d_plant')}
-            className={`px-2.5 py-1 rounded-lg font-medium whitespace-nowrap ${
-              activeTab === '3d_plant' ? 'bg-emerald-700 text-white' : 'text-gray-700'
-            }`}
-          >
-            3D Plant Lab
-          </button>
-          <button
-            onClick={() => setActiveTab('science')}
-            className={`px-2.5 py-1 rounded-lg font-medium whitespace-nowrap ${
-              activeTab === 'science' ? 'bg-emerald-700 text-white' : 'text-gray-700'
-            }`}
-          >
-            Bio-Science
-          </button>
-          <button
-            onClick={() => setActiveTab('tickets')}
-            className={`px-2.5 py-1 rounded-lg font-medium whitespace-nowrap ${
-              activeTab === 'tickets' ? 'bg-emerald-700 text-white' : 'text-gray-700'
-            }`}
-          >
-            Tickets ({openTicketsCount})
-          </button>
-          <button
-            onClick={() => setActiveTab('schemes')}
-            className={`px-2.5 py-1 rounded-lg font-medium whitespace-nowrap ${
-              activeTab === 'schemes' ? 'bg-emerald-700 text-white' : 'text-gray-700'
-            }`}
-          >
-            Schemes & Mandi
-          </button>
-          <button
-            onClick={() => setActiveTab('helpline')}
-            className={`px-2.5 py-1 rounded-lg font-medium whitespace-nowrap ${
-              activeTab === 'helpline' ? 'bg-emerald-700 text-white' : 'text-gray-700'
-            }`}
-          >
-            Helpline
-          </button>
-          <button
-            onClick={() => setActiveTab('expert')}
-            className={`px-2.5 py-1 rounded-lg font-medium whitespace-nowrap ${
-              activeTab === 'expert' ? 'bg-amber-600 text-white' : 'text-amber-900 bg-amber-50'
-            }`}
-          >
-            Expert Portal
-          </button>
+        {/* Mobile Horizontal Quick Navigation Strip */}
+        <div className="flex xl:hidden items-center py-2 border-t border-stone-200 overflow-x-auto space-x-1 text-xs no-scrollbar">
+          {navItems.map((item) => {
+            const Icon = item.icon;
+            const isActive = activeTab === item.id;
+            return (
+              <button
+                key={item.id}
+                onClick={() => handleTabSelect(item.id)}
+                className={`px-3 py-1 rounded-lg font-bold whitespace-nowrap cursor-pointer transition-colors flex items-center space-x-1 shrink-0 ${
+                  isActive
+                    ? item.highlight
+                      ? 'bg-amber-600 text-white'
+                      : 'bg-emerald-800 text-white'
+                    : item.highlight
+                    ? 'text-amber-900 bg-amber-50'
+                    : 'text-stone-700 hover:bg-stone-100'
+                }`}
+              >
+                <Icon className="w-3 h-3" />
+                <span>{item.label}</span>
+                {item.badge !== undefined && item.badge > 0 && (
+                  <span className="ml-1 px-1 py-0.2 text-[8px] font-black rounded-full bg-amber-500 text-white">
+                    {item.badge}
+                  </span>
+                )}
+              </button>
+            );
+          })}
         </div>
+
+        {/* Mobile Full Overlay Drawer */}
+        {isMobileMenuOpen && (
+          <div className="xl:hidden fixed inset-x-0 top-26 bg-white/98 backdrop-blur-md border-b border-stone-200 shadow-xl p-4 z-50 animate-in slide-in-from-top-2 duration-200 max-h-[85vh] overflow-y-auto">
+            <div className="space-y-1">
+              <div className="flex items-center justify-between px-2 py-1">
+                <span className="text-[11px] font-bold text-stone-400 uppercase tracking-wider">
+                  Navigation
+                </span>
+                <button
+                  onClick={handleToggleMode}
+                  className="text-xs font-bold text-emerald-800 underline flex items-center space-x-1"
+                >
+                  <span>Switch to {userMode === 'farmer' ? 'Expert Mode' : 'Farmer Mode'}</span>
+                </button>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+                {navItems.map((item) => {
+                  const Icon = item.icon;
+                  const isActive = activeTab === item.id;
+                  return (
+                    <button
+                      key={item.id}
+                      onClick={() => handleTabSelect(item.id)}
+                      className={`w-full px-3 py-2.5 rounded-xl text-left text-xs font-bold transition-all flex items-center justify-between cursor-pointer ${
+                        isActive
+                          ? item.highlight
+                            ? 'bg-amber-600 text-white'
+                            : 'bg-emerald-800 text-white'
+                          : 'text-stone-800 hover:bg-stone-100'
+                      }`}
+                    >
+                      <div className="flex items-center space-x-2.5">
+                        <Icon className="w-4 h-4" />
+                        <span>{item.label}</span>
+                      </div>
+                      {item.badge !== undefined && item.badge > 0 && (
+                        <span className="px-2 py-0.5 text-[10px] font-bold rounded-full bg-amber-500 text-white">
+                          {item.badge}
+                        </span>
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            <div className="mt-4 pt-3 border-t border-stone-200 flex items-center justify-between">
+              <button
+                onClick={() => {
+                  setIsMobileMenuOpen(false);
+                  onOpenLanguageModal();
+                }}
+                className="text-xs font-bold text-emerald-800 flex items-center space-x-1.5"
+              >
+                <Globe className="w-4 h-4 text-emerald-700" />
+                <span>Switch Language: {currentLanguage.nativeName}</span>
+              </button>
+
+              <button
+                onClick={() => {
+                  setIsMobileMenuOpen(false);
+                  handleTabSelect('voice_assistant');
+                }}
+                className="px-3 py-1.5 bg-emerald-800 text-white text-xs font-bold rounded-xl flex items-center space-x-1"
+              >
+                <Mic className="w-3.5 h-3.5" />
+                <span>Voice Assistant</span>
+              </button>
+            </div>
+          </div>
+        )}
       </div>
     </header>
   );

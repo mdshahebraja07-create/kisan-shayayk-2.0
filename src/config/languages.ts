@@ -464,6 +464,27 @@ export const ALL_LANGUAGES: LanguageConfig[] = [
     }
   },
   {
+    code: 'bho',
+    name: 'Bhojpuri',
+    nativeName: 'भोजपुरी',
+    script: 'Devanagari',
+    regions: ['Bihar', 'Eastern Uttar Pradesh', 'Jharkhand'],
+    greeting: 'प्रणाम! किसान सहायक AI में रउआ सब के स्वागत बा। अपना खेती-किसानी के समस्या बताईं।',
+    transliterationSupported: true,
+    speechSupported: true,
+    ttsSupported: true,
+    status: 'fully_supported',
+    quickQuestions: {
+      disease: 'हमार फसल में रोग लाग गइल बा, का उपाय करीं?',
+      yellowLeaves: 'पात सब पियर काहें होत बा?',
+      fertilizer: 'एह मौसम में कवन खाद डालल सही रही?',
+      pestControl: 'कीड़ा-मकोड़ा से फसल के कइसे बचाईं?',
+      sowing: 'बोआई से पहिले कवन बात के ध्यान राखे के चाहीं?',
+      weather: 'आगे के मौसम कइसन रही?',
+      schemes: 'हमार खातिर कवन सरकारी योजना बा?'
+    }
+  },
+  {
     code: 'en',
     name: 'English',
     nativeName: 'English (India)',
@@ -486,7 +507,7 @@ export const ALL_LANGUAGES: LanguageConfig[] = [
   }
 ];
 
-export const POPULAR_LANGUAGE_CODES: string[] = ['hi', 'te', 'bn', 'mr', 'ta', 'pa', 'gu', 'en'];
+export const POPULAR_LANGUAGE_CODES: string[] = ['hi', 'bho', 'te', 'bn', 'mr', 'ta', 'pa', 'gu', 'en'];
 
 export function getLanguageByCode(code: string): LanguageConfig {
   const found = ALL_LANGUAGES.find((lang) => lang.code.toLowerCase() === code.toLowerCase());

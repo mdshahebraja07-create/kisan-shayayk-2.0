@@ -18,6 +18,77 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Noto+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <script>
+      // In AI Studio / Cloud Run preview environments, HMR is disabled and WebSockets to Vite are blocked.
+      // Intercept and silence Vite HMR WebSocket so that @vite/client never throws "WebSocket closed without opened".
+      (function() {
+        if (typeof window !== 'undefined') {
+          const NativeWebSocket = window.WebSocket;
+          if (NativeWebSocket) {
+            window.WebSocket = function(url, protocols) {
+              const urlStr = String(url || '');
+              const protoStr = Array.isArray(protocols) ? protocols.join(',') : String(protocols || '');
+              const isViteHMR = protoStr.includes('vite-hmr') || urlStr.includes('@vite') || urlStr.includes('vite-hmr');
+
+              if (isViteHMR) {
+                return {
+                  url: urlStr,
+                  protocol: 'vite-hmr',
+                  readyState: 1, // OPEN
+                  send: function() {},
+                  close: function() {},
+                  addEventListener: function() {},
+                  removeEventListener: function() {},
+                  dispatchEvent: function() { return true; },
+                  onopen: null,
+                  onclose: null,
+                  onerror: null,
+                  onmessage: null,
+                };
+              }
+              return new NativeWebSocket(url, protocols);
+            };
+
+            window.WebSocket.prototype = NativeWebSocket.prototype;
+            window.WebSocket.CONNECTING = 0;
+            window.WebSocket.OPEN = 1;
+            window.WebSocket.CLOSING = 2;
+            window.WebSocket.CLOSED = 3;
+          }
+
+          const isViteWsError = function(msg) {
+            const str = String(msg || '');
+            return str.includes('WebSocket') || str.includes('closed without opened') || str.includes('@vite/client') || str.includes('vite');
+          };
+
+          const origOnError = window.onerror;
+          window.onerror = function(message, source, lineno, colno, error) {
+            if (isViteWsError(message) || isViteWsError(source) || (error && isViteWsError(error.message))) {
+              return true;
+            }
+            if (origOnError) {
+              return origOnError.apply(this, arguments);
+            }
+            return false;
+          };
+
+          window.addEventListener('error', function(event) {
+            if (isViteWsError(event?.message) || isViteWsError(event?.filename) || (event?.error && isViteWsError(event?.error?.message))) {
+              event.preventDefault();
+              event.stopImmediatePropagation();
+              return true;
+            }
+          }, true);
+
+          window.addEventListener('unhandledrejection', function(event) {
+            if (isViteWsError(event?.reason) || (event?.reason && isViteWsError(event?.reason?.message))) {
+              event.preventDefault();
+              event.stopImmediatePropagation();
+            }
+          }, true);
+        }
+      })();
+    </script>
   </head>
   <body>
     <div id="root"></div>

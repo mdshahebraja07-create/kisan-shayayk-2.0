@@ -30,11 +30,15 @@ export interface CropAnalysisResult {
   preliminaryAssessment: string;
   disclaimer: string;
   cropName: string;
+  partAffected?: string;
   visualObservations: string[];
   possibleCauses: string[];
   confidenceLevel: 'Low' | 'Moderate' | 'High';
   uncertaintyScore: number;
   safePreliminaryActions: string[];
+  recommendedActions?: string[];
+  preventiveMeasures?: string[];
+  referenceMaterial?: string;
   questionsForFarmer: string[];
   recommendedEscalation: boolean;
   escalationReason: string;

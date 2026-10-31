@@ -43,4 +43,5 @@ export type SupportedLanguageCode =
   | 'mni' // Manipuri (Meitei)
   | 'brx' // Bodo
   | 'sat' // Santali
+  | 'bho' // Bhojpuri
   | 'en'; // English
