@@ -1,0 +1,211 @@
+@import "tailwindcss";
+
+@layer base {
+  body {
+    font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+    background-color: #f7f6f2;
+    color: #1c1917;
+    overflow-x: hidden;
+  }
+}
+
+/* Realistic Scanning Beam */
+@keyframes scanline {
+  0% {
+    top: 0%;
+    opacity: 0.8;
+  }
+  50% {
+    top: 96%;
+    opacity: 1;
+  }
+  100% {
+    top: 0%;
+    opacity: 0.8;
+  }
+}
+
+.animate-scanline {
+  animation: scanline 2.8s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+
+/* Realistic Ken Burns Ambient Image Movement */
+@keyframes kenburns {
+  0% {
+    transform: scale(1) translate(0, 0);
+  }
+  50% {
+    transform: scale(1.06) translate(-1%, -1%);
+  }
+  100% {
+    transform: scale(1) translate(0, 0);
+  }
+}
+
+.animate-kenburns {
+  animation: kenburns 24s ease-in-out infinite;
+}
+
+/* Floating Natural Dust/Pollen Motes */
+@keyframes floatParticle {
+  0% {
+    transform: translateY(0px) translateX(0px);
+    opacity: 0.2;
+  }
+  50% {
+    transform: translateY(-20px) translateX(10px);
+    opacity: 0.8;
+  }
+  100% {
+    transform: translateY(0px) translateX(0px);
+    opacity: 0.2;
+  }
+}
+
+.animate-pollen-1 {
+  animation: floatParticle 6s ease-in-out infinite;
+}
+
+.animate-pollen-2 {
+  animation: floatParticle 8s ease-in-out 2s infinite;
+}
+
+.animate-pollen-3 {
+  animation: floatParticle 7s ease-in-out 4s infinite;
+}
+
+/* Sound Wave Equalizer for Voice */
+@keyframes soundwave {
+  0%, 100% {
+    height: 6px;
+  }
+  50% {
+    height: 24px;
+  }
+}
+
+.animate-wave-1 {
+  animation: soundwave 1s ease-in-out infinite;
+}
+.animate-wave-2 {
+  animation: soundwave 0.8s ease-in-out 0.2s infinite;
+}
+.animate-wave-3 {
+  animation: soundwave 1.2s ease-in-out 0.4s infinite;
+}
+.animate-wave-4 {
+  animation: soundwave 0.9s ease-in-out 0.1s infinite;
+}
+
+/* Specular Shimmer */
+@keyframes shimmer {
+  0% {
+    background-position: -200% 0;
+  }
+  100% {
+    background-position: 200% 0;
+  }
+}
+
+.animate-shimmer {
+  background: linear-gradient(90deg, rgba(255,255,255,0) 0%, rgba(255,255,255,0.4) 50%, rgba(255,255,255,0) 100%);
+  background-size: 200% 100%;
+  animation: shimmer 3s infinite;
+}
+
+/* Tactile Tap Wave & Ripple Keyframes */
+@keyframes tapWave {
+  0% {
+    width: 0px;
+    height: 0px;
+    opacity: 0.85;
+    border-width: 3px;
+  }
+  50% {
+    opacity: 0.6;
+    border-width: 2px;
+  }
+  100% {
+    width: 90px;
+    height: 90px;
+    opacity: 0;
+    border-width: 1px;
+  }
+}
+
+.animate-tap-wave {
+  border-style: solid;
+  animation: tapWave 0.55s cubic-bezier(0.1, 0.8, 0.3, 1) forwards;
+}
+
+@keyframes tapGlow {
+  0% {
+    width: 6px;
+    height: 6px;
+    opacity: 0.9;
+    filter: blur(0px);
+  }
+  100% {
+    width: 44px;
+    height: 44px;
+    opacity: 0;
+    filter: blur(8px);
+  }
+}
+
+.animate-tap-glow {
+  animation: tapGlow 0.45s ease-out forwards;
+}
+
+/* Directional Arrow Smooth Floating & Pulse */
+@keyframes arrowGlideRight {
+  0%, 100% {
+    transform: translateX(0px);
+  }
+  50% {
+    transform: translateX(5px);
+  }
+}
+
+.animate-arrow-glide-right {
+  animation: arrowGlideRight 1.5s ease-in-out infinite;
+}
+
+@keyframes arrowGlideDown {
+  0%, 100% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(4px);
+  }
+}
+
+.animate-arrow-glide-down {
+  animation: arrowGlideDown 1.4s ease-in-out infinite;
+}
+
+@keyframes arrowGlideUpRight {
+  0%, 100% {
+    transform: translate(0px, 0px);
+  }
+  50% {
+    transform: translate(3px, -3px);
+  }
+}
+
+.animate-arrow-glide-up-right {
+  animation: arrowGlideUpRight 1.4s ease-in-out infinite;
+}
+
+/* Flow Arrow Dash Animation */
+@keyframes flowDash {
+  to {
+    stroke-dashoffset: -20;
+  }
+}
+
+.animate-flow-dash {
+  stroke-dasharray: 6 4;
+  animation: flowDash 1s linear infinite;
+}
+

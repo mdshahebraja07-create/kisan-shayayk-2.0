@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="192" height="192">
+  <defs>
+    <linearGradient id="bgGrad192" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#064e3b" />
+      <stop offset="50%" stop-color="#047857" />
+      <stop offset="100%" stop-color="#059669" />
+    </linearGradient>
+    <linearGradient id="goldGrad192" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#fef08a" />
+      <stop offset="100%" stop-color="#eab308" />
+    </linearGradient>
+    <linearGradient id="leafGrad192" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#34d399" />
+      <stop offset="100%" stop-color="#10b981" />
+    </linearGradient>
+  </defs>
+
+  <rect width="512" height="512" rx="128" fill="url(#bgGrad192)" />
+
+  <circle cx="256" cy="190" r="50" fill="url(#goldGrad192)" opacity="0.9" />
+
+  <path d="M 110 390 Q 256 340 402 390 L 402 430 Q 256 440 110 430 Z" fill="#78350f" opacity="0.8" />
+
+  <!-- Main stem -->
+  <path d="M 256 375 Q 256 270 256 210" stroke="#a7f3d0" stroke-width="14" stroke-linecap="round" fill="none" />
+
+  <!-- Left leaf -->
+  <path d="M 256 300 C 180 290 140 220 200 190 C 240 170 256 250 256 300 Z" fill="url(#leafGrad192)" />
+
+  <!-- Right leaf -->
+  <path d="M 256 270 C 332 260 372 190 312 160 C 272 140 256 220 256 270 Z" fill="url(#leafGrad192)" />
+
+  <!-- Golden Wheat Ear on Top -->
+  <g fill="url(#goldGrad192)">
+    <ellipse cx="256" cy="180" rx="12" ry="20" transform="rotate(-15 256 180)" />
+    <ellipse cx="256" cy="155" rx="11" ry="18" transform="rotate(15 256 155)" />
+    <ellipse cx="256" cy="130" rx="10" ry="16" transform="rotate(-10 256 130)" />
+    <ellipse cx="256" cy="105" rx="9" ry="14" />
+  </g>
+  <line x1="256" y1="185" x2="256" y2="95" stroke="#facc15" stroke-width="5" stroke-linecap="round" />
+</svg>
