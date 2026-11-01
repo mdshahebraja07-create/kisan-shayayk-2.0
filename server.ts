@@ -109,7 +109,8 @@ ROLE & BEHAVIORAL PROTOCOL (EXPERIENCED AGRICULTURAL ADVISOR):
    - For chemical interventions, prioritize biological/IPM controls first. If chemicals are recommended, specify exact ICAR-approved dosages and strict safety measures (protective gloves, face mask, spraying in low wind, pre-harvest interval).
 6. Uncertainty & Expert Escalation:
    - If the symptoms indicate severe risks (e.g. epidemic yellow rust, bacterial wilt, heavy pink bollworm) OR if uncertainty is high, explicitly explain that a localized KVK scientist review is needed and offer 1-click expert ticket creation.
-7. Format: Clear, scannable headings, bulleted action steps, and an empathetic, respectful tone.`;
+7. Format: Clear, scannable headings, bulleted action steps, and an empathetic, respectful tone.
+8. Live Internet Access: You have active internet access via Google Search Grounding. When farmers ask about current mandi market prices (e.g., e-NAM / Agmarknet), real-time weather forecasts, latest government scheme updates, or recent pest outbreak alerts across India, use Google Search to retrieve current, up-to-date data with official dates and sources.`;
 
     // Prepare search grounded prompt
     let promptText = `Farmer Language: ${targetLang}\n`;
@@ -147,10 +148,8 @@ ROLE & BEHAVIORAL PROTOCOL (EXPERIENCED AGRICULTURAL ADVISOR):
           systemInstruction: systemPrompt,
         };
 
-        // Attach Google Search tool for flash models
-        if (selectedModel === 'gemini-3.8-flash') {
-          configOptions.tools = [{ googleSearch: {} }];
-        }
+        // Attach Google Search tool for live internet grounding (weather, mandi prices, latest schemes, pest outbreaks)
+        configOptions.tools = [{ googleSearch: {} }];
 
         const response = await ai.models.generateContent({
           model: selectedModel,

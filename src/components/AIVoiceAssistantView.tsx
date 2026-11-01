@@ -912,9 +912,12 @@ export const AIVoiceAssistantView: React.FC<AIVoiceAssistantViewProps> = ({
                       </button>
 
                       {msg.sources && msg.sources.length > 0 && (
-                        <span className="text-[10px] text-emerald-800 font-semibold">
-                          Verified ICAR Grounded
-                        </span>
+                        <div className="flex items-center space-x-1.5 flex-wrap justify-end">
+                          <span className="inline-flex items-center space-x-1 text-[10px] text-blue-800 bg-blue-50 px-2 py-0.5 rounded-md font-semibold border border-blue-200">
+                            <Globe className="w-2.5 h-2.5 text-blue-600" />
+                            <span>Live Web & ICAR Grounded</span>
+                          </span>
+                        </div>
                       )}
                     </div>
                   )}
