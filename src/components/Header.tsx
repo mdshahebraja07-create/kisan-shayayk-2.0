@@ -67,7 +67,7 @@ export const Header: React.FC<HeaderProps> = ({
     { id: 'home', label: 'Home', icon: Home },
     { id: 'chat', label: 'AI Farming Assistant', icon: MessageSquareText },
     { id: 'crop_doctor', label: 'Crop Doctor', icon: Scan },
-    { id: 'voice_assistant', label: 'Voice Assistant', icon: Mic },
+    { id: 'voice_assistant', label: 'AI Live Voice Assistance', icon: Mic },
     { id: 'weather', label: 'Weather & Advisory', icon: CloudSun },
     { id: 'schemes', label: 'Government Schemes', icon: Building2 },
     { id: 'expert_support', label: 'Expert Support', icon: UserCheck, badge: openTicketsCount, highlight: true },

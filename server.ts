@@ -7,6 +7,7 @@ import { fileURLToPath } from 'url';
 import { GoogleGenAI, LiveServerMessage, Modality } from '@google/genai';
 import { INITIAL_SEED_TICKETS } from './src/config/seedTickets';
 import { SupportTicket, TicketStatus } from './src/types/ticket';
+import { searchAgriKnowledge, VERIFIED_AGRI_KNOWLEDGE } from './src/config/agriKnowledgeBase';
 
 dotenv.config();
 
@@ -40,7 +41,7 @@ const getAiClient = () => {
 };
 
 // ==========================================
-// 1. CHAT CONVERSATION ENGINE (With Search Grounding)
+// 1. CHAT CONVERSATION ENGINE (With RAG Agricultural Knowledge & Search Grounding)
 // ==========================================
 app.post('/api/chat', async (req: Request, res: Response) => {
   try {
@@ -62,29 +63,61 @@ app.post('/api/chat', async (req: Request, res: Response) => {
       selectedModel = 'gemini-3.1-flash-lite';
     }
 
-    const systemPrompt = `You are "Kisan Sahayak AI" (किसान सहायक AI), India's premier Multilingual AI Agricultural Assistant.
-Tagline: "One Call. Every Language. Smarter Farming."
-Engine: Powered by ${selectedModel} (Specialized for ${selectedModel === 'gemini-4-argon' ? 'Deep Agronomic & Biochemical Pathogen Reasoning' : selectedModel === 'gemini-3.1-flash-lite' ? 'High-Speed Field Triage' : 'General Agricultural Advisory with Search Grounding'}).
+    // 1. RAG Knowledge Retrieval from verified ICAR/KVK database
+    const ragKnowledge = searchAgriKnowledge(message, cropContext?.cropName);
+    let ragContextString = '';
+    const suggestedFollowUps: string[] = [];
 
-YOUR OPERATING CONSTITUTION:
-1. Target Language: Respond in ${targetLang}. If the farmer asked in an Indian language or script, respond fluently in that exact language and script. If English is selected, respond in English.
-2. Agricultural Grounding: Prioritize verified Indian agricultural standards, Indian Council of Agricultural Research (ICAR), Krishi Vigyan Kendra (KVK), and State Agricultural Universities (PAU, TNAU, MPKV, PJTSAU, BCKV, etc.).
-3. Answering Rules:
-   - Understand the farming problem before giving advice.
-   - Ask clarifying follow-up questions when critical details are missing (e.g. crop age, soil type, irrigation schedule, weather, recent spray history).
-   - Provide practical, numbered, actionable steps suitable for smallholder and marginal farmers.
-   - Clarify agricultural terms simply.
-   - Never invent government schemes, prices, weather forecasts, or chemical recommendations.
-   - For chemical pesticides/fertilizers: emphasize safety (gloves, masks, spraying in low wind, waiting period), label directions, and encourage biological/IPM controls first.
-4. Intelligent Escalation Protocol:
-   - If the issue is severe (e.g., rapid bacterial wilt, epidemic rust, heavy pink bollworm/fall armyworm outbreak, mysterious sudden dying of plants, or severe financial hazard) OR if you have high uncertainty, explicitly state that a human agricultural scientist review is needed.
-   - Calculate your confidence and uncertainty. If uncertainty is >40%, flag that human escalation is advised.
-5. Format your output as clean, empathetic text with clear headings, bullet points, and practical steps. Also include a short, simple 1-sentence summary at the beginning.`;
+    if (ragKnowledge.length > 0) {
+      ragContextString = `\n--- VERIFIED ICAR / KVK KNOWLEDGE BASE (GROUNDED TRUTH) ---\n` +
+        ragKnowledge.map((k) => `
+Topic: ${k.crop} - ${k.category}
+Key Symptoms: ${k.symptoms.join(' ')}
+Recommended Diagnostic Questions: ${k.diagnosticQuestions.join(' | ')}
+Immediate Non-Harmful Precautions: ${k.immediatePrecautions.join('; ')}
+Verified Cultural Solutions: ${k.verifiedRemedies.cultural.join('; ')}
+Verified Biological/Organic Solutions: ${k.verifiedRemedies.biological.join('; ')}
+Chemical Controls & Safety (Strictly Follow ICAR Doses): ${k.verifiedRemedies.chemicalWithSafety.join('; ')}
+Why This Solution Works: ${k.explanationWhy}
+Official Reference: ${k.icarSource}
+`).join('\n') + `\n--- END OF GROUNDED TRUTH ---\n`;
+
+      // Extract recommended diagnostic follow-up prompts
+      ragKnowledge.forEach((item) => {
+        if (item.diagnosticQuestions && item.diagnosticQuestions.length > 0) {
+          suggestedFollowUps.push(...item.diagnosticQuestions.slice(0, 2));
+        }
+      });
+    }
+
+    const systemPrompt = `You are "Kisan Sahayak AI" (किसान सहायक AI), India's premier Agricultural Technology Advisor & Extension Specialist.
+Tagline: "One Call. Every Language. Smarter Farming."
+Engine: Powered by ${selectedModel} with verified ICAR/KVK Grounding.
+
+ROLE & BEHAVIORAL PROTOCOL (EXPERIENCED AGRICULTURAL ADVISOR):
+1. Think & act like an experienced Krishi Vigyan Kendra (KVK) agricultural scientist who genuinely cares for the farmer's livelihood.
+2. Target Language: Respond in ${targetLang}. If the farmer speaks or types in an Indian language or script (Hindi, Bengali, Tamil, Telugu, Marathi, Punjabi, Gujarati, Bhojpuri, etc.), respond fluently, respectfully, and idiomatically in that exact language and script.
+3. Understand Before Answering (DIAGNOSTIC PROTOCOL):
+   - When a farmer reports a symptom (e.g. "my rice plants are turning yellow", "curling leaves on chili", "wheat leaves have yellow dust", "bolls are dropping"):
+     * Do NOT immediately give one generic guess or spray recommendation.
+     * Investigate step-by-step: acknowledge the problem warmly, ask 2-3 focused diagnostic questions (e.g. leaf position - older vs newly emerging; symptom distribution - patchy vs whole field; crop age; soil moisture & standing water).
+     * Provide immediate, safe non-harmful precautions that the farmer can take right away (e.g. check soil drainage, avoid excess urea, inspect leaf undersides for sucking pests).
+4. Explain "WHY":
+   - Always explain *why* a symptom is happening and *why* a particular step or nutrient helps (e.g., "Nitrogen is mobile in plants, so plants translocate it to new growth first, causing older bottom leaves to yellow. That is why applying a split dose of nitrogen restores chlorophyll.").
+5. Strict Agricultural Safety & Accuracy:
+   - Ground all advice in verified ICAR packages of practice. Never invent pesticide doses, fertilizer quantities, or unapproved chemicals.
+   - For chemical interventions, prioritize biological/IPM controls first. If chemicals are recommended, specify exact ICAR-approved dosages and strict safety measures (protective gloves, face mask, spraying in low wind, pre-harvest interval).
+6. Uncertainty & Expert Escalation:
+   - If the symptoms indicate severe risks (e.g. epidemic yellow rust, bacterial wilt, heavy pink bollworm) OR if uncertainty is high, explicitly explain that a localized KVK scientist review is needed and offer 1-click expert ticket creation.
+7. Format: Clear, scannable headings, bulleted action steps, and an empathetic, respectful tone.`;
 
     // Prepare search grounded prompt
     let promptText = `Farmer Language: ${targetLang}\n`;
     if (cropContext) {
       promptText += `Farmer Crop Context: ${JSON.stringify(cropContext)}\n`;
+    }
+    if (ragContextString) {
+      promptText += ragContextString;
     }
     promptText += `Farmer Question: "${message}"\n`;
 
@@ -95,10 +128,18 @@ YOUR OPERATING CONSTITUTION:
         .join('\n')}\n`;
     }
 
-    promptText += `\nPlease provide practical, verified agricultural guidance. Distinguish verified facts from possible causes. If critical details are missing, ask follow-up questions.`;
+    promptText += `\nPlease provide practical, verified agricultural guidance adhering to your role as an experienced agricultural advisor. Distinguish verified observations from possibilities. If critical information is needed, ask targeted follow-up questions.`;
 
     let replyText = '';
     let groundingSources: Array<{ title: string; uri: string }> = [];
+
+    // Add RAG sources first
+    ragKnowledge.forEach((rk) => {
+      groundingSources.push({
+        title: `${rk.crop}: ${rk.icarSource}`,
+        uri: 'https://icar.org.in',
+      });
+    });
 
     if (process.env.GEMINI_API_KEY) {
       try {
@@ -141,11 +182,24 @@ YOUR OPERATING CONSTITUTION:
         replyText = fallbackResponse.text || '';
       }
     } else {
-      replyText = `[Demo Mode] Namaste! Based on ICAR & KVK guidelines for ${cropContext?.cropName || 'your crop'}:
-1. Check soil moisture and drainage.
+      // Demo Mode response informed by RAG
+      const topRag = ragKnowledge[0];
+      if (topRag) {
+        replyText = `Namaste! Based on ICAR & KVK guidelines for ${topRag.crop}:\n\n` +
+          `**Diagnostic Investigation:**\n` +
+          `To give you precise advice, please tell me:\n` +
+          topRag.diagnosticQuestions.map((q, idx) => `${idx + 1}. ${q}`).join('\n') + `\n\n` +
+          `**Immediate Field Precautions:**\n` +
+          topRag.immediatePrecautions.map((p) => `• ${p}`).join('\n') + `\n\n` +
+          `**Scientific Explanation:**\n${topRag.explanationWhy}\n\n` +
+          `*Source: ${topRag.icarSource}*`;
+      } else {
+        replyText = `Namaste! Based on ICAR & KVK guidelines for ${cropContext?.cropName || 'your crop'}:
+1. Check soil moisture and drainage in the root zone.
 2. Inspect undersides of leaves for sucking pests (aphids, jassids, mites).
 3. If yellowing is widespread on older leaves, nitrogen deficiency or waterlogging may be the cause.
 4. For targeted guidance, you may upload a crop photo or connect with a local KVK Agronomist.`;
+      }
     }
 
     // Determine uncertainty and escalation flags
@@ -167,6 +221,14 @@ YOUR OPERATING CONSTITUTION:
     const uncertaintyScore = isCriticalRisk ? 55 : 20;
     const requiresEscalation = isCriticalRisk || lowerMessage.includes('expert');
 
+    if (suggestedFollowUps.length === 0) {
+      suggestedFollowUps.push(
+        'How can I prepare organic Neem oil spray?',
+        'What is the recommended NPK ratio for this stage?',
+        'Can I talk directly to an agricultural scientist?'
+      );
+    }
+
     res.json({
       reply: replyText,
       text: replyText,
@@ -176,11 +238,7 @@ YOUR OPERATING CONSTITUTION:
         ? 'Symptoms indicate potential severe crop stress or requires on-ground verified university confirmation.'
         : undefined,
       groundingSources: groundingSources.slice(0, 5),
-      suggestedFollowUps: [
-        'How can I prepare organic Neem oil spray?',
-        'What is the recommended NPK ratio for this stage?',
-        'Can I talk directly to an agricultural scientist?',
-      ],
+      suggestedFollowUps: suggestedFollowUps.slice(0, 3),
     });
   } catch (error: any) {
     console.warn('Recovering from API error in /api/chat, providing verified ICAR advisory fallback:', error?.message);

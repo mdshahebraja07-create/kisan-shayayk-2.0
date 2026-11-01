@@ -214,7 +214,7 @@ export default function App() {
             />
           )}
 
-          {/* 4. Voice Assistant */}
+          {/* 4. AI Live Voice Assistance */}
           {activeTab === 'voice_assistant' && (
             <AIVoiceAssistantView
               currentLanguage={currentLanguage}
@@ -227,6 +227,10 @@ export default function App() {
               onAskChatbot={(prompt) => {
                 setExternalSeedQuery(prompt);
                 setActiveTab('chat');
+              }}
+              onOpenTicketTracker={(ticketId) => {
+                setSelectedTicketId(ticketId);
+                setActiveTab('expert_support');
               }}
             />
           )}
