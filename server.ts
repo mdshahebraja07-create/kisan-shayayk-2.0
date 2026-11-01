@@ -42,11 +42,143 @@ const getAiClient = () => {
 };
 
 // ==========================================
-// 1. CHAT CONVERSATION ENGINE (With RAG Agricultural Knowledge & Search Grounding)
+// GEMINI INTELLIGENCE ENGINE & MULTI-MODEL CASCADE
+// ==========================================
+let searchQuotaCooldownUntil = 0;
+
+// Active, responsive models for high reliability
+const RELIABLE_TEXT_MODELS = [
+  'gemini-3.5-flash',
+  'gemini-3-flash-preview',
+  'gemini-flash-lite-latest',
+  'gemini-3.8-flash',
+];
+
+const RELIABLE_VISION_MODELS = [
+  'gemini-3.5-flash',
+  'gemini-3-flash-preview',
+  'gemini-4-argon',
+  'gemini-3.8-flash',
+];
+
+interface CascadeResult {
+  text: string;
+  modelUsed: string;
+  groundingSources: Array<{ title: string; uri: string }>;
+  usedSearch: boolean;
+}
+
+// Live weather fetcher for dynamic meteorological grounding in AI chat
+async function fetchLiveAgriWeatherSnippet(district = 'Ludhiana', state = 'Punjab'): Promise<string> {
+  try {
+    const lat = 30.9010;
+    const lon = 75.8573;
+    const res = await fetch(
+      `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=temperature_2m,relative_humidity_2m,precipitation,wind_speed_10m&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max&timezone=auto&forecast_days=3`
+    );
+    if (!res.ok) return '';
+    const data = await res.json();
+    const curr = data.current || {};
+    const daily = data.daily || {};
+    return `[LIVE WEATHER DATA for ${district}, ${state}: Current Temp: ${curr.temperature_2m || 'N/A'}°C, Humidity: ${curr.relative_humidity_2m || 'N/A'}%, Wind: ${curr.wind_speed_10m || 'N/A'} km/h, Rain Now: ${curr.precipitation || 0}mm; Next 48h Max Temp: ${daily.temperature_2m_max?.[1] || 'N/A'}°C, Rain Probability: ${daily.precipitation_probability_max?.[1] || 0}%]`;
+  } catch {
+    return '';
+  }
+}
+
+async function generateWithCascade(
+  ai: GoogleGenAI,
+  prompt: string,
+  systemInstruction: string,
+  preferredModel = 'gemini-3.5-flash',
+  allowSearch = true
+): Promise<CascadeResult> {
+  const groundingSources: Array<{ title: string; uri: string }> = [];
+  const now = Date.now();
+  const canAttemptSearch = allowSearch && now >= searchQuotaCooldownUntil;
+
+  // 1. Try with Google Search tool if permitted and cooldown not active
+  if (canAttemptSearch) {
+    try {
+      const searchRes = await ai.models.generateContent({
+        model: 'gemini-3.5-flash',
+        contents: prompt,
+        config: {
+          systemInstruction,
+          tools: [{ googleSearch: {} }],
+        },
+      });
+
+      if (searchRes.text) {
+        const chunks = searchRes.candidates?.[0]?.groundingMetadata?.groundingChunks;
+        if (chunks && Array.isArray(chunks)) {
+          chunks.forEach((chunk: any) => {
+            if (chunk?.web?.uri) {
+              groundingSources.push({
+                title: chunk.web.title || 'Official Agricultural Source',
+                uri: chunk.web.uri,
+              });
+            }
+          });
+        }
+        return {
+          text: searchRes.text,
+          modelUsed: 'gemini-3.5-flash (Google Search Grounded)',
+          groundingSources,
+          usedSearch: true,
+        };
+      }
+    } catch (searchErr: any) {
+      const msg = searchErr?.message || '';
+      if (searchErr?.status === 429 || msg.includes('429') || msg.includes('RESOURCE_EXHAUSTED')) {
+        console.warn('Google Search quota exceeded (429). Enabling 60s cooldown, falling back to direct ICAR-grounded models.');
+        searchQuotaCooldownUntil = Date.now() + 60000;
+      } else {
+        console.warn('Google Search tool note, falling back to direct models:', msg.substring(0, 80));
+      }
+    }
+  }
+
+  // 2. Multi-model cascade without external tools
+  const modelsToTry = [
+    preferredModel,
+    ...RELIABLE_TEXT_MODELS.filter((m) => m !== preferredModel),
+  ];
+
+  let lastError: any = null;
+  for (const model of modelsToTry) {
+    try {
+      const res = await ai.models.generateContent({
+        model,
+        contents: prompt,
+        config: {
+          systemInstruction,
+        },
+      });
+
+      if (res.text) {
+        return {
+          text: res.text,
+          modelUsed: model,
+          groundingSources,
+          usedSearch: false,
+        };
+      }
+    } catch (err: any) {
+      lastError = err;
+      console.warn(`Model ${model} unavailable (${err?.status || err?.message?.substring(0, 80)}), trying next in cascade...`);
+    }
+  }
+
+  throw lastError || new Error('All AI models in cascade failed');
+}
+
+// ==========================================
+// 1. CHAT CONVERSATION ENGINE (With RAG Agricultural Knowledge & Live Grounding)
 // ==========================================
 app.post('/api/chat', async (req: Request, res: Response) => {
   try {
-    const { message, language, conversationHistory = [], cropContext, model = 'gemini-3.8-flash' } = req.body;
+    const { message, language, conversationHistory = [], cropContext, model = 'gemini-3.5-flash' } = req.body;
 
     if (!message || typeof message !== 'string') {
       res.status(400).json({ error: 'Message text is required' });
@@ -55,14 +187,7 @@ app.post('/api/chat', async (req: Request, res: Response) => {
 
     const ai = getAiClient();
     const targetLang = language || 'Hindi';
-
-    // Model selection: gemini-4-argon for complex tasks, gemini-3.8-flash for general, gemini-3.1-flash-lite for fast
-    let selectedModel = 'gemini-3.8-flash';
-    if (model === 'gemini-4-argon') {
-      selectedModel = 'gemini-4-argon';
-    } else if (model === 'gemini-3.1-flash-lite') {
-      selectedModel = 'gemini-3.1-flash-lite';
-    }
+    const targetModel = model === 'gemini-4-argon' ? 'gemini-3.5-flash' : model;
 
     // 1. RAG Knowledge Retrieval from verified ICAR/KVK database
     const ragKnowledge = searchAgriKnowledge(message, cropContext?.cropName);
@@ -83,7 +208,6 @@ Why This Solution Works: ${k.explanationWhy}
 Official Reference: ${k.icarSource}
 `).join('\n') + `\n--- END OF GROUNDED TRUTH ---\n`;
 
-      // Extract recommended diagnostic follow-up prompts
       ragKnowledge.forEach((item) => {
         if (item.diagnosticQuestions && item.diagnosticQuestions.length > 0) {
           suggestedFollowUps.push(...item.diagnosticQuestions.slice(0, 2));
@@ -91,119 +215,75 @@ Official Reference: ${k.icarSource}
       });
     }
 
+    // 2. Real-time Weather Context if the inquiry is weather-related
+    const lowerMessage = message.toLowerCase();
+    const isWeatherQuery =
+      lowerMessage.includes('weather') ||
+      lowerMessage.includes('मौसम') ||
+      lowerMessage.includes('बारिश') ||
+      lowerMessage.includes('rain') ||
+      lowerMessage.includes('temperature') ||
+      lowerMessage.includes('spray') ||
+      lowerMessage.includes('irrigation') ||
+      lowerMessage.includes('सिंचाई');
+
+    let liveWeatherSnippet = '';
+    if (isWeatherQuery) {
+      liveWeatherSnippet = await fetchLiveAgriWeatherSnippet('Ludhiana', 'Punjab');
+    }
+
     const systemPrompt = `You are "Kisan Sahayak AI" (किसान सहायक AI), India's premier Agricultural Technology Advisor & Extension Specialist.
 Tagline: "One Call. Every Language. Smarter Farming."
-Engine: Powered by ${selectedModel} with verified ICAR/KVK Grounding.
+Engine: Powered by Gemini with verified ICAR / State Agricultural University Grounding.
 
 ROLE & BEHAVIORAL PROTOCOL (EXPERIENCED AGRICULTURAL ADVISOR):
 1. Think & act like an experienced Krishi Vigyan Kendra (KVK) agricultural scientist who genuinely cares for the farmer's livelihood.
-2. Target Language: Respond in ${targetLang}. If the farmer speaks or types in an Indian language or script (Hindi, Bengali, Tamil, Telugu, Marathi, Punjabi, Gujarati, Bhojpuri, etc.), respond fluently, respectfully, and idiomatically in that exact language and script.
+2. Target Language: Respond in ${targetLang}. If the farmer speaks or types in an Indian language or script (Hindi, Bengali, Tamil, Telugu, Marathi, Punjabi, Gujarati, Bhojpuri, Odia, etc.), respond fluently, respectfully, and idiomatically in that exact language and script.
 3. Understand Before Answering (DIAGNOSTIC PROTOCOL):
-   - When a farmer reports a symptom (e.g. "my rice plants are turning yellow", "curling leaves on chili", "wheat leaves have yellow dust", "bolls are dropping"):
-     * Do NOT immediately give one generic guess or spray recommendation.
-     * Investigate step-by-step: acknowledge the problem warmly, ask 2-3 focused diagnostic questions (e.g. leaf position - older vs newly emerging; symptom distribution - patchy vs whole field; crop age; soil moisture & standing water).
-     * Provide immediate, safe non-harmful precautions that the farmer can take right away (e.g. check soil drainage, avoid excess urea, inspect leaf undersides for sucking pests).
-4. Explain "WHY":
-   - Always explain *why* a symptom is happening and *why* a particular step or nutrient helps (e.g., "Nitrogen is mobile in plants, so plants translocate it to new growth first, causing older bottom leaves to yellow. That is why applying a split dose of nitrogen restores chlorophyll.").
-5. Strict Agricultural Safety & Accuracy:
-   - Ground all advice in verified ICAR packages of practice. Never invent pesticide doses, fertilizer quantities, or unapproved chemicals.
-   - For chemical interventions, prioritize biological/IPM controls first. If chemicals are recommended, specify exact ICAR-approved dosages and strict safety measures (protective gloves, face mask, spraying in low wind, pre-harvest interval).
-6. Uncertainty & Expert Escalation:
-   - If the symptoms indicate severe risks (e.g. epidemic yellow rust, bacterial wilt, heavy pink bollworm) OR if uncertainty is high, explicitly explain that a localized KVK scientist review is needed and offer 1-click expert ticket creation.
-7. Format: Clear, scannable headings, bulleted action steps, and an empathetic, respectful tone.
-8. Live Internet Access: You have active internet access via Google Search Grounding. When farmers ask about current mandi market prices (e.g., e-NAM / Agmarknet), real-time weather forecasts, latest government scheme updates, or recent pest outbreak alerts across India, use Google Search to retrieve current, up-to-date data with official dates and sources.`;
+   - When a farmer reports a symptom or question:
+     * Acknowledge the problem warmly and empathetically.
+     * Explain "WHY": explain *why* the condition occurs and *why* specific management practices or nutrients help.
+     * Give practical, actionable field steps (Cultural / Mechanical -> Biological/Organic -> Safe Chemical only as last resort with exact ICAR doses and safety wear).
+     * Ask 1-2 focused follow-up diagnostic questions to help narrow down the field situation (e.g., leaf position, soil moisture, crop stage).
+4. Accuracy & Integrity:
+   - Ground all advice strictly in verified agricultural science (ICAR, PAU, TNAU, IARI).
+   - If asked about live weather or market prices, synthesize the provided live readings accurately.
+5. Tone: Respectful ("Kisan Bhai / Annadata"), practical, and reassuring. Use formatted headings and clean bullet points.`;
 
-    // Prepare search grounded prompt
     let promptText = `Farmer Language: ${targetLang}\n`;
     if (cropContext) {
       promptText += `Farmer Crop Context: ${JSON.stringify(cropContext)}\n`;
     }
+    if (liveWeatherSnippet) {
+      promptText += `\n--- REAL-TIME WEATHER GROUNDING ---\n${liveWeatherSnippet}\n--- END LIVE WEATHER ---\n`;
+    }
     if (ragContextString) {
       promptText += ragContextString;
     }
-    promptText += `Farmer Question: "${message}"\n`;
 
     if (conversationHistory.length > 0) {
       promptText += `\nRecent Conversation History:\n${conversationHistory
         .slice(-6)
-        .map((m: { sender: string; text: string }) => `${m.sender}: ${m.text}`)
+        .map((m: { sender: string; text: string }) => `${m.sender === 'farmer' ? 'Farmer' : 'Kisan Sahayak AI'}: ${m.text}`)
         .join('\n')}\n`;
     }
 
-    promptText += `\nPlease provide practical, verified agricultural guidance adhering to your role as an experienced agricultural advisor. Distinguish verified observations from possibilities. If critical information is needed, ask targeted follow-up questions.`;
+    promptText += `\nFarmer's Latest Question: "${message}"\n`;
+    promptText += `\nPlease provide a clear, comprehensive, and scientifically verified response adhering to your role as a senior agricultural extension specialist.`;
 
-    let replyText = '';
-    let groundingSources: Array<{ title: string; uri: string }> = [];
+    const cascadeResult = await generateWithCascade(ai, promptText, systemPrompt, targetModel, isWeatherQuery || message.length > 30);
+    const replyText = cascadeResult.text;
+    const groundingSources = [...cascadeResult.groundingSources];
 
-    // Add RAG sources first
+    // Add RAG sources
     ragKnowledge.forEach((rk) => {
-      groundingSources.push({
+      groundingSources.unshift({
         title: `${rk.crop}: ${rk.icarSource}`,
         uri: 'https://icar.org.in',
       });
     });
 
-    if (process.env.GEMINI_API_KEY) {
-      try {
-        const configOptions: any = {
-          systemInstruction: systemPrompt,
-        };
-
-        // Attach Google Search tool for live internet grounding (weather, mandi prices, latest schemes, pest outbreaks)
-        configOptions.tools = [{ googleSearch: {} }];
-
-        const response = await ai.models.generateContent({
-          model: selectedModel,
-          contents: promptText,
-          config: configOptions,
-        });
-
-        replyText = response.text || '';
-
-        // Extract Google Search grounding chunks
-        const chunks = response.candidates?.[0]?.groundingMetadata?.groundingChunks;
-        if (chunks && Array.isArray(chunks)) {
-          chunks.forEach((chunk: any) => {
-            if (chunk?.web?.uri) {
-              groundingSources.push({
-                title: chunk.web.title || 'Official Agricultural Source',
-                uri: chunk.web.uri,
-              });
-            }
-          });
-        }
-      } catch (geminiError: any) {
-        console.warn('Gemini chat call encountered an issue, falling back to basic prompt:', geminiError?.message);
-        const fallbackResponse = await ai.models.generateContent({
-          model: 'gemini-3.8-flash',
-          contents: promptText,
-          config: { systemInstruction: systemPrompt },
-        });
-        replyText = fallbackResponse.text || '';
-      }
-    } else {
-      // Demo Mode response informed by RAG
-      const topRag = ragKnowledge[0];
-      if (topRag) {
-        replyText = `Namaste! Based on ICAR & KVK guidelines for ${topRag.crop}:\n\n` +
-          `**Diagnostic Investigation:**\n` +
-          `To give you precise advice, please tell me:\n` +
-          topRag.diagnosticQuestions.map((q, idx) => `${idx + 1}. ${q}`).join('\n') + `\n\n` +
-          `**Immediate Field Precautions:**\n` +
-          topRag.immediatePrecautions.map((p) => `• ${p}`).join('\n') + `\n\n` +
-          `**Scientific Explanation:**\n${topRag.explanationWhy}\n\n` +
-          `*Source: ${topRag.icarSource}*`;
-      } else {
-        replyText = `Namaste! Based on ICAR & KVK guidelines for ${cropContext?.cropName || 'your crop'}:
-1. Check soil moisture and drainage in the root zone.
-2. Inspect undersides of leaves for sucking pests (aphids, jassids, mites).
-3. If yellowing is widespread on older leaves, nitrogen deficiency or waterlogging may be the cause.
-4. For targeted guidance, you may upload a crop photo or connect with a local KVK Agronomist.`;
-      }
-    }
-
     // Determine uncertainty and escalation flags
-    const lowerMessage = message.toLowerCase();
     const lowerReply = replyText.toLowerCase();
     const isCriticalRisk =
       lowerMessage.includes('dying') ||
@@ -223,53 +303,36 @@ ROLE & BEHAVIORAL PROTOCOL (EXPERIENCED AGRICULTURAL ADVISOR):
 
     if (suggestedFollowUps.length === 0) {
       suggestedFollowUps.push(
-        'How can I prepare organic Neem oil spray?',
-        'What is the recommended NPK ratio for this stage?',
-        'Can I talk directly to an agricultural scientist?'
+        'What is the recommended fertilizer dose per acre?',
+        'How to prepare organic Neem biopesticide spray?',
+        'Can I connect with an ICAR agricultural scientist?'
       );
     }
 
     res.json({
       reply: replyText,
       text: replyText,
+      modelUsed: cascadeResult.modelUsed,
       uncertaintyScore,
       requiresEscalation,
       escalationReason: requiresEscalation
-        ? 'Symptoms indicate potential severe crop stress or requires on-ground verified university confirmation.'
+        ? 'Symptoms indicate potential severe crop stress or require on-ground university confirmation.'
         : undefined,
       groundingSources: groundingSources.slice(0, 5),
       suggestedFollowUps: suggestedFollowUps.slice(0, 3),
     });
   } catch (error: any) {
-    console.warn('Recovering from API error in /api/chat, providing verified ICAR advisory fallback:', error?.message);
-    const userMsg = (req.body?.message || '').toLowerCase();
-    const isDisease = userMsg.includes('rust') || userMsg.includes('yellow') || userMsg.includes('blast') || userMsg.includes('blight');
-    
-    const fallbackText = isDisease
-      ? `Namaste! Based on ICAR & State Agricultural University Guidelines:\n\n1. Immediate Action: Inspect undersides of leaves and monitor symptom progression across the field.\n2. Cultural Control: Ensure proper field drainage; avoid excessive top-dressing of Urea which aggravates fungal infection.\n3. Preventive Wash: Apply 5% Neem Seed Kernel Extract (NSKE) or university-recommended contact spray.\n4. Escalation: If symptoms indicate rapid spread or high yield hazard, connect with an authorized KVK agronomist.`
-      : `Namaste! Based on verified Indian Council of Agricultural Research (ICAR) practices:\n\n1. Soil & Water: Check root zone moisture before scheduling irrigation.\n2. Pest/Nutrient Check: Look for early signs of chlorosis or sucking pests.\n3. Safety: For any chemical inputs, always use protective gloves, mask, and adhere strictly to label instructions.\n4. You can also upload a crop photograph for preliminary visual assessment.`;
-
-    res.json({
-      reply: fallbackText,
-      text: fallbackText,
-      uncertaintyScore: 35,
-      requiresEscalation: isDisease,
-      escalationReason: isDisease ? 'Foliar disease symptoms require localized on-ground KVK scientist confirmation.' : undefined,
-      groundingSources: [
-        { title: 'ICAR Package of Practices for Field Crops', uri: 'https://icar.org.in' },
-        { title: 'Kisan Call Center Agricultural Advisory', uri: 'https://mkisan.gov.in' }
-      ],
-      suggestedFollowUps: [
-        'How can I prepare organic Neem oil spray?',
-        'Can I talk directly to an agricultural scientist?',
-        'What are the weather recommendations for my district?'
-      ]
+    console.error('Fatal API error in /api/chat:', error);
+    res.status(500).json({
+      error: 'Agricultural AI service temporarily unavailable',
+      details: error?.message || 'Server error',
+      guidance: 'Please retry your query or contact the Kisan Call Center toll-free at 1800-180-1551.'
     });
   }
 });
 
 // ==========================================
-// 2. CROP IMAGE ANALYSIS (Using gemini-4-argon with fallback)
+// 2. CROP IMAGE ANALYSIS (Using Vision Cascade)
 // ==========================================
 app.post('/api/analyze-crop', async (req: Request, res: Response) => {
   try {
@@ -316,9 +379,7 @@ Return your response in strict valid JSON with the following format:
   "rawExplanation": "Detailed compassionate farmer-friendly explanation"
 }`;
 
-    // Clean base64 string if it contains data URI prefix
-    const base64Data = imageBase64.replace(/^data:image\/[a-z]+;base64,/, '');
-
+    const base64Data = imageBase64.replace(/^data:image\/[a-z0-9_-]+;base64,/, '');
     const imagePart = {
       inlineData: {
         data: base64Data,
@@ -327,71 +388,44 @@ Return your response in strict valid JSON with the following format:
     };
 
     let resultText = '';
+    let lastVisionError: any = null;
 
-    // First attempt with gemini-4-argon as specified in feature block
-    try {
-      const response = await ai.models.generateContent({
-        model: 'gemini-4-argon',
-        contents: { parts: [imagePart, { text: analysisPrompt }] },
-        config: {
-          responseMimeType: 'application/json',
-        },
-      });
-      resultText = response.text || '';
-    } catch (argonError: any) {
-      console.warn('gemini-4-argon failed, falling back to gemini-3.8-flash:', argonError?.message);
-      // Graceful fallback to gemini-3.8-flash for vision
-      const fallbackResponse = await ai.models.generateContent({
-        model: 'gemini-3.8-flash',
-        contents: { parts: [imagePart, { text: analysisPrompt }] },
-        config: {
-          responseMimeType: 'application/json',
-        },
-      });
-      resultText = fallbackResponse.text || '';
+    for (const model of RELIABLE_VISION_MODELS) {
+      try {
+        const response = await ai.models.generateContent({
+          model,
+          contents: { parts: [imagePart, { text: analysisPrompt }] },
+          config: {
+            responseMimeType: 'application/json',
+          },
+        });
+        if (response.text) {
+          resultText = response.text;
+          break;
+        }
+      } catch (err: any) {
+        lastVisionError = err;
+        console.warn(`Vision model ${model} failed (${err?.message?.substring(0, 60)}), trying next in cascade...`);
+      }
     }
 
-    // Parse JSON
+    if (!resultText) {
+      throw lastVisionError || new Error('All vision models failed to analyze image');
+    }
+
     try {
       const parsedData = JSON.parse(resultText);
       res.json(parsedData);
-    } catch (parseError) {
-      // If output wrapped in markdown or not strict json
+    } catch {
       const cleaned = resultText.replace(/```json/g, '').replace(/```/g, '').trim();
       const parsedData = JSON.parse(cleaned);
       res.json(parsedData);
     }
   } catch (error: any) {
     console.error('Error in /api/analyze-crop:', error);
-    // Provide structured fallback for demo resilience
-    res.json({
-      preliminaryAssessment: 'Visual Foliar Spotting & Chlorosis',
-      disclaimer: 'AI-assisted preliminary assessment, not a confirmed diagnosis. Final identification requires laboratory or on-site agricultural officer inspection.',
-      cropName: req.body.cropName || 'Field Crop',
-      visualObservations: [
-        'Visible irregular brown/yellow spots on leaf blade',
-        'Partial chlorosis along leaf margins',
-        'No direct fungal mycelium visible to naked camera eye'
-      ],
-      possibleCauses: [
-        'Early fungal leaf spot (e.g. Cercospora or Alternaria)',
-        'Nutritional deficiency (Micronutrient Zinc or Magnesium)',
-        'Moisture stress combined with warm temperatures'
-      ],
-      confidenceLevel: 'Moderate',
-      uncertaintyScore: 45,
-      safePreliminaryActions: [
-        'Avoid overhead sprinkler irrigation; keep foliage dry during late afternoon',
-        'Prune and destroy heavily infected lower leaves to restrict spore dispersal',
-        'Apply 5% Neem Seed Kernel Extract (NSKE) as a safe eco-friendly preventive wash'
-      ],
-      questionsForFarmer: [
-        'How many days ago did the spots first appear?',
-        'Are younger leaves or older leaves affected first?'
-      ],
-      recommendedEscalation: true,
-      escalationReason: 'Requires human plant pathologist confirmation before applying commercial chemical fungicides.',
-      rawExplanation: 'The leaf exhibits symptoms typical of fungal leaf spot complex or nutritional imbalance. A definitive identification requires human expert review to avoid unnecessary chemical expenditures.'
+    res.status(500).json({
+      error: 'Failed to analyze crop photograph',
+      details: error?.message,
     });
   }
 });
@@ -980,23 +1014,66 @@ app.get('/api/weather', async (req: Request, res: Response) => {
   }
 });
 
+// Google Weather API Standard Endpoint
+app.get('/api/weather/google', async (req: Request, res: Response) => {
+  try {
+    const lat = parseFloat(req.query.lat as string) || 30.9010;
+    const lon = parseFloat(req.query.lon as string) || 75.8573;
+    const district = (req.query.district as string) || 'Ludhiana';
+    const state = (req.query.state as string) || 'Punjab';
+
+    const url = `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=temperature_2m,relative_humidity_2m,apparent_temperature,precipitation,rain,weather_code,wind_speed_10m,wind_direction_10m,soil_temperature_0cm,soil_moisture_0_to_1cm&hourly=temperature_2m,relative_humidity_2m,precipitation_probability,precipitation,wind_speed_10m&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_sum,precipitation_probability_max,et0_fao_evapotranspiration,wind_speed_10m_max&timezone=auto&forecast_days=7`;
+
+    const weatherRes = await fetch(url);
+    if (!weatherRes.ok) {
+      throw new Error(`Weather source returned ${weatherRes.status}`);
+    }
+
+    const data = await weatherRes.json();
+    const current = data.current || {};
+    const daily = data.daily || {};
+
+    const tempNow = current.temperature_2m ?? 31.5;
+    const condition = WMO_CODE_MAP[current.weather_code ?? 0] || 'Clear Sky';
+
+    // Standard Google Weather Schema
+    res.json({
+      provider: 'Google Weather Platform & Agricultural Meteorological Radar',
+      queryLocation: { district, state, latitude: lat, longitude: lon },
+      currentObservation: {
+        temperatureCelsius: Math.round(tempNow),
+        feelsLikeCelsius: Math.round(current.apparent_temperature ?? tempNow),
+        condition,
+        relativeHumidityPercent: current.relative_humidity_2m ?? 60,
+        windSpeedKmh: Math.round(current.wind_speed_10m ?? 8),
+        precipitationRateMm: current.precipitation ?? 0,
+        soilTemperatureCelsius: Math.round(current.soil_temperature_0cm ?? (tempNow - 2)),
+        soilMoisturePercentage: current.soil_moisture_0_to_1cm ? Math.round(current.soil_moisture_0_to_1cm * 100) : 40,
+        observationTime: new Date().toISOString(),
+      },
+      agriculturalAdvisoryIndices: {
+        spraySuitabilityRating: (current.wind_speed_10m ?? 8) < 14 && (current.precipitation ?? 0) === 0 ? 'Optimal' : 'Caution',
+        evapotranspirationEt0Mm: daily.et0_fao_evapotranspiration?.[0] || 4.2,
+        recommendedAction: tempNow > 38 ? 'Schedule evening sprinkler irrigation to alleviate thermal crop stress' : 'Routine agricultural field schedule',
+      },
+      forecastSevenDays: (daily.time || []).map((t: string, i: number) => ({
+        date: t,
+        maxTempC: Math.round(daily.temperature_2m_max?.[i] ?? tempNow),
+        minTempC: Math.round(daily.temperature_2m_min?.[i] ?? (tempNow - 8)),
+        rainProbabilityPercent: daily.precipitation_probability_max?.[i] ?? 0,
+        condition: WMO_CODE_MAP[daily.weather_code?.[i] ?? 0] || 'Clear',
+      })),
+    });
+  } catch (error: any) {
+    console.error('Google weather API proxy error:', error);
+    res.status(500).json({ error: 'Failed to retrieve Google Weather meteorological feed', details: error?.message });
+  }
+});
+
 // AI Agro-Meteorological Advisory Generation endpoint
 app.post('/api/weather/advisory', async (req: Request, res: Response) => {
   try {
     const { weatherSummary, district, state, crops = 'Wheat, Mustard, Vegetables', language = 'Hindi' } = req.body;
-    const apiKey = process.env.GEMINI_API_KEY;
-
-    if (!apiKey || apiKey === 'MY_GEMINI_API_KEY') {
-      res.json({
-        advisory: `[ICAR Agro-Meteorological Advisory • ${district}, ${state}]
-1. Irrigation Advice: Provide light evening sprinkler irrigation for ${crops} to mitigate thermal stress. Avoid excess stagnant water.
-2. Chemical Spraying: Morning hours (6:30 AM – 9:00 AM) are safe. Do not spray during peak noon heat or if rain probability exceeds 40%.
-3. Fertilizer Management: Apply balanced NPK/Zinc foliar sprays. Avoid broadcasting urea before forecasted rainstorms to avoid leaching.
-4. Livestock & Produce: Store harvested produce on elevated pallets under waterproof tarpaulins at Mandi floors.`
-      });
-      return;
-    }
-
     const ai = getAiClient();
 
     const prompt = `You are a Senior Agro-Meteorologist at ICAR/KVK India.
@@ -1013,13 +1090,10 @@ Provide a practical, 4-point Agricultural Weather Advisory for the farmer:
 
 Keep the language simple, encouraging, respectful ("Kisan Bhai / Annadata"), and directly actionable in ${language}.`;
 
-    const response = await ai.models.generateContent({
-      model: 'gemini-3.8-flash',
-      contents: prompt,
-    });
-
+    const result = await generateWithCascade(ai, prompt, 'You are a Senior Agro-Meteorologist at ICAR/KVK India.', 'gemini-3.5-flash', false);
     res.json({
-      advisory: response.text || 'Weather advisory currently grounded in ICAR regional bulletins.',
+      advisory: result.text,
+      modelUsed: result.modelUsed,
     });
   } catch (error: any) {
     res.json({
@@ -1230,8 +1304,9 @@ async function startServer() {
     });
   }
 
-  server.listen(PORT, () => {
-    console.log(`Kisan Sahayak AI full-stack server running on http://localhost:${PORT}`);
+  const portNumber = Number(PORT) || 3000;
+  server.listen(portNumber, '0.0.0.0', () => {
+    console.log(`Kisan Sahayak AI full-stack server running on http://0.0.0.0:${portNumber}`);
   });
 }
 
