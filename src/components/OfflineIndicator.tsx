@@ -8,11 +8,13 @@ import { LanguageConfig } from '../types/languages';
 interface OfflineIndicatorProps {
   currentLanguage: LanguageConfig;
   onOpenTicketTracker?: (ticketId: string) => void;
+  onOpenKnowledgeHub?: () => void;
 }
 
 export const OfflineIndicator: React.FC<OfflineIndicatorProps> = ({
   currentLanguage,
   onOpenTicketTracker,
+  onOpenKnowledgeHub,
 }) => {
   const {
     isOnline,
@@ -64,6 +66,16 @@ export const OfflineIndicator: React.FC<OfflineIndicatorProps> = ({
                   <span className="px-2 py-0.5 rounded bg-amber-950/80 text-amber-200 font-bold border border-amber-500/40 text-[11px]">
                     {queuedTicketsCount} offline draft(s)
                   </span>
+                )}
+
+                {onOpenKnowledgeHub && (
+                  <button
+                    onClick={onOpenKnowledgeHub}
+                    className="px-2.5 py-1 bg-emerald-600 hover:bg-emerald-500 text-white font-bold rounded-lg transition-colors flex items-center space-x-1 shadow-2xs"
+                  >
+                    <BookOpen className="w-3.5 h-3.5" />
+                    <span>Field Knowledge Hub</span>
+                  </button>
                 )}
 
                 <button

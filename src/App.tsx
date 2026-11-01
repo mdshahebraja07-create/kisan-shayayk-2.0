@@ -15,6 +15,7 @@ import { AgriWeatherTracker } from './components/AgriWeatherTracker';
 import { LiveVoiceModal } from './components/LiveVoiceModal';
 import { OfflineIndicator } from './components/OfflineIndicator';
 import { DatabaseStatusModal } from './components/DatabaseStatusModal';
+import { OfflineKnowledgeHubModal } from './components/OfflineKnowledgeHubModal';
 import { HomePage } from './components/HomePage';
 import { TapRippleProvider } from './components/common/TapRippleProvider';
 import { getTickets, TICKET_EVENTS } from './db/ticketRepository';
@@ -43,6 +44,7 @@ export default function App() {
   const [isDemoGuideOpen, setIsDemoGuideOpen] = useState(false);
   const [isLiveVoiceOpen, setIsLiveVoiceOpen] = useState(false);
   const [isDatabaseModalOpen, setIsDatabaseModalOpen] = useState(false);
+  const [isKnowledgeHubOpen, setIsKnowledgeHubOpen] = useState(false);
   const [is3DPlantLabOpen, setIs3DPlantLabOpen] = useState(false);
 
   // Escalation flow state
@@ -147,6 +149,7 @@ export default function App() {
           openTicketsCount={openTicketsCount}
           onOpenLiveVoice={() => setIsLiveVoiceOpen(true)}
           onOpenDatabaseModal={() => setIsDatabaseModalOpen(true)}
+          onOpenKnowledgeHub={() => setIsKnowledgeHubOpen(true)}
         />
 
         {/* Offline Connectivity Status & Emergency Hub Indicator */}
@@ -156,6 +159,7 @@ export default function App() {
             setSelectedTicketId(ticketId);
             setActiveTab('expert_support');
           }}
+          onOpenKnowledgeHub={() => setIsKnowledgeHubOpen(true)}
         />
 
         {/* Main Content Area */}
@@ -175,6 +179,7 @@ export default function App() {
               onOpenSchemes={() => setActiveTab('schemes')}
               onOpenExpertSupport={() => setActiveTab('expert_support')}
               onOpenAboutUs={() => setActiveTab('about')}
+              onOpenKnowledgeHub={() => setIsKnowledgeHubOpen(true)}
             />
           )}
 
@@ -329,6 +334,18 @@ export default function App() {
           isOpen={isDatabaseModalOpen}
           onClose={() => setIsDatabaseModalOpen(false)}
           onDatabaseChanged={refreshTickets}
+        />
+
+        {/* Offline Field Knowledge Hub Modal (ICAR/KVK background sync articles) */}
+        <OfflineKnowledgeHubModal
+          isOpen={isKnowledgeHubOpen}
+          onClose={() => setIsKnowledgeHubOpen(false)}
+          currentLanguage={currentLanguage}
+          onConsultAIInChat={(query: string) => {
+            setIsKnowledgeHubOpen(false);
+            setExternalSeedQuery(query);
+            setActiveTab('chat');
+          }}
         />
 
         {/* Secondary Educational Feature: 3D Plant Anatomy Lab (Optional Preview) */}

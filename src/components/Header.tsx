@@ -15,7 +15,8 @@ import {
   Sprout,
   Lock,
   Users,
-  Bell
+  Bell,
+  BookOpen
 } from 'lucide-react';
 import { LanguageConfig } from '../types/languages';
 import { PWAInstallButton } from './PWAInstallButton';
@@ -42,6 +43,7 @@ interface HeaderProps {
   openTicketsCount: number;
   onOpenLiveVoice?: () => void;
   onOpenDatabaseModal?: () => void;
+  onOpenKnowledgeHub?: () => void;
 }
 
 export const Header: React.FC<HeaderProps> = ({
@@ -54,6 +56,7 @@ export const Header: React.FC<HeaderProps> = ({
   openTicketsCount,
   onOpenLiveVoice,
   onOpenDatabaseModal,
+  onOpenKnowledgeHub,
 }) => {
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
 
@@ -193,6 +196,18 @@ export const Header: React.FC<HeaderProps> = ({
             {/* PWA Install Button */}
             <PWAInstallButton />
 
+            {/* Offline Field Knowledge Hub */}
+            {onOpenKnowledgeHub && (
+              <button
+                onClick={onOpenKnowledgeHub}
+                className="px-2.5 py-1.5 bg-emerald-50 hover:bg-emerald-100 text-emerald-900 border border-emerald-300 rounded-xl text-xs font-bold flex items-center space-x-1.5 transition-colors cursor-pointer shadow-2xs"
+                title="Offline Field Knowledge Hub (Cached ICAR/KVK articles for remote fields)"
+              >
+                <BookOpen className="w-3.5 h-3.5 text-emerald-700" />
+                <span className="hidden md:inline font-bold">Field Hub</span>
+              </button>
+            )}
+
             {/* Database & Architecture Status */}
             {onOpenDatabaseModal && (
               <button
@@ -294,7 +309,7 @@ export const Header: React.FC<HeaderProps> = ({
               </div>
             </div>
 
-            <div className="mt-4 pt-3 border-t border-stone-200 flex items-center justify-between">
+            <div className="mt-4 pt-3 border-t border-stone-200 flex flex-wrap items-center justify-between gap-2">
               <button
                 onClick={() => {
                   setIsMobileMenuOpen(false);
@@ -303,19 +318,34 @@ export const Header: React.FC<HeaderProps> = ({
                 className="text-xs font-bold text-emerald-800 flex items-center space-x-1.5"
               >
                 <Globe className="w-4 h-4 text-emerald-700" />
-                <span>Switch Language: {currentLanguage.nativeName}</span>
+                <span>Language: {currentLanguage.nativeName}</span>
               </button>
 
-              <button
-                onClick={() => {
-                  setIsMobileMenuOpen(false);
-                  handleTabSelect('voice_assistant');
-                }}
-                className="px-3 py-1.5 bg-emerald-800 text-white text-xs font-bold rounded-xl flex items-center space-x-1"
-              >
-                <Mic className="w-3.5 h-3.5" />
-                <span>Voice Assistant</span>
-              </button>
+              <div className="flex items-center space-x-2">
+                {onOpenKnowledgeHub && (
+                  <button
+                    onClick={() => {
+                      setIsMobileMenuOpen(false);
+                      onOpenKnowledgeHub();
+                    }}
+                    className="px-2.5 py-1.5 bg-emerald-100 text-emerald-900 text-xs font-bold rounded-xl flex items-center space-x-1 border border-emerald-300"
+                  >
+                    <BookOpen className="w-3.5 h-3.5 text-emerald-700" />
+                    <span>Field Hub</span>
+                  </button>
+                )}
+
+                <button
+                  onClick={() => {
+                    setIsMobileMenuOpen(false);
+                    handleTabSelect('voice_assistant');
+                  }}
+                  className="px-3 py-1.5 bg-emerald-800 text-white text-xs font-bold rounded-xl flex items-center space-x-1"
+                >
+                  <Mic className="w-3.5 h-3.5" />
+                  <span>Voice Assistant</span>
+                </button>
+              </div>
             </div>
           </div>
         )}

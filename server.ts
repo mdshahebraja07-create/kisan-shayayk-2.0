@@ -8,6 +8,7 @@ import { GoogleGenAI, LiveServerMessage, Modality } from '@google/genai';
 import { INITIAL_SEED_TICKETS } from './src/config/seedTickets';
 import { SupportTicket, TicketStatus } from './src/types/ticket';
 import { searchAgriKnowledge, VERIFIED_AGRI_KNOWLEDGE } from './src/config/agriKnowledgeBase';
+import { AGRICULTURAL_ARTICLES_CATALOG } from './src/config/articlesCatalog';
 
 dotenv.config();
 
@@ -1092,6 +1093,50 @@ function generateFallbackAgriWeather(district = 'Ludhiana', state = 'Punjab') {
     lastUpdated: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
   };
 }
+
+// ==========================================
+// 8.5 KNOWLEDGE ARTICLES (Offline Field Cache & Background Sync)
+// ==========================================
+app.get('/api/knowledge-articles/meta', (req: Request, res: Response) => {
+  const totalCount = AGRICULTURAL_ARTICLES_CATALOG.length;
+  const totalSizeBytes = AGRICULTURAL_ARTICLES_CATALOG.reduce((acc, a) => acc + (a.fileSizeBytes || 3000), 0);
+  res.json({
+    totalCount,
+    version: 1,
+    lastUpdated: '2026-10-28T00:00:00Z',
+    totalSizeEstimatedBytes: totalSizeBytes,
+    storageUsageFormatted: `${(totalSizeBytes / 1024).toFixed(1)} KB`,
+  });
+});
+
+app.get('/api/knowledge-articles', (req: Request, res: Response) => {
+  const { category, crop, since } = req.query;
+  let results = [...AGRICULTURAL_ARTICLES_CATALOG];
+
+  if (category && typeof category === 'string' && category !== 'all') {
+    results = results.filter((a) => a.category === category);
+  }
+  if (crop && typeof crop === 'string' && crop !== 'all') {
+    results = results.filter((a) => a.crop.toLowerCase().includes(crop.toLowerCase()));
+  }
+  if (since && typeof since === 'string') {
+    const sinceDate = new Date(since).getTime();
+    results = results.filter((a) => new Date(a.lastUpdated).getTime() >= sinceDate);
+  }
+
+  res.setHeader('Cache-Control', 'public, max-age=86400, stale-while-revalidate=604800');
+  res.json(results);
+});
+
+app.get('/api/knowledge-articles/:id', (req: Request, res: Response) => {
+  const article = AGRICULTURAL_ARTICLES_CATALOG.find((a) => a.id === req.params.id);
+  if (!article) {
+    res.status(404).json({ error: 'Article not found' });
+    return;
+  }
+  res.setHeader('Cache-Control', 'public, max-age=86400');
+  res.json(article);
+});
 
 // ==========================================
 // 9. VITE DEV MIDDLEWARE & WEBSOCKET SERVER

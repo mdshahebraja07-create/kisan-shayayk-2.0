@@ -18,7 +18,8 @@ import {
   ShieldCheck,
   AlertTriangle,
   Lock,
-  ExternalLink
+  ExternalLink,
+  BookOpen
 } from 'lucide-react';
 import { LanguageConfig } from '../types/languages';
 import { APP_IMAGES } from '../config/assets';
@@ -33,6 +34,7 @@ interface HomePageProps {
   onOpenSchemes: () => void;
   onOpenExpertSupport: () => void;
   onOpenAboutUs: () => void;
+  onOpenKnowledgeHub?: () => void;
 }
 
 export const HomePage: React.FC<HomePageProps> = ({
@@ -45,6 +47,7 @@ export const HomePage: React.FC<HomePageProps> = ({
   onOpenSchemes,
   onOpenExpertSupport,
   onOpenAboutUs,
+  onOpenKnowledgeHub,
 }) => {
   return (
     <div className="py-6 sm:py-8 space-y-14 max-w-7xl mx-auto">
@@ -111,6 +114,17 @@ export const HomePage: React.FC<HomePageProps> = ({
                 <Mic className="w-4 h-4 text-amber-200" />
                 <span>Voice Assistant</span>
               </button>
+
+              {onOpenKnowledgeHub && (
+                <button
+                  onClick={onOpenKnowledgeHub}
+                  className="px-5 py-3.5 bg-emerald-950/80 hover:bg-emerald-950 text-emerald-200 border border-emerald-500/40 rounded-2xl font-bold text-sm shadow-md transition-all flex items-center space-x-2 cursor-pointer active:scale-98"
+                  title="Access cached ICAR/KVK verified articles for remote field use without internet"
+                >
+                  <BookOpen className="w-4 h-4 text-emerald-300" />
+                  <span>Field Knowledge Hub</span>
+                </button>
+              )}
             </div>
           </div>
 

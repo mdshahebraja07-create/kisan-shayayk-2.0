@@ -120,6 +120,21 @@ export default defineConfig(() => {
                 },
               },
             },
+            {
+              urlPattern: /\/api\/knowledge-articles.*/i,
+              handler: 'NetworkFirst',
+              options: {
+                cacheName: 'agri-knowledge-articles-cache',
+                networkTimeoutSeconds: 3,
+                expiration: {
+                  maxEntries: 100,
+                  maxAgeSeconds: 60 * 60 * 24 * 30,
+                },
+                cacheableResponse: {
+                  statuses: [0, 200],
+                },
+              },
+            },
           ],
         },
         devOptions: {

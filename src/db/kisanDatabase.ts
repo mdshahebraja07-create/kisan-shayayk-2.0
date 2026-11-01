@@ -6,6 +6,7 @@
 import { SupportTicket } from '../types/ticket';
 import { INITIAL_SEED_TICKETS } from '../config/seedTickets';
 import { AgriWeatherData } from '../types/weather';
+import { AgriKnowledgeArticle } from '../types/knowledgeArticle';
 
 export interface FarmerNote {
   id: string;
@@ -30,19 +31,21 @@ export interface DatabaseStats {
   notesCount: number;
   weatherSnapshotsCount: number;
   offlineQueueCount: number;
+  knowledgeArticlesCount: number;
   lastSyncedAt: string | null;
   databaseName: string;
   version: number;
 }
 
 const DB_NAME = 'KisanSahayakDB';
-const DB_VERSION = 2;
+const DB_VERSION = 3;
 
-const STORES = {
+export const STORES = {
   TICKETS: 'tickets',
   FARMER_NOTES: 'farmer_notes',
   WEATHER_SNAPSHOTS: 'weather_snapshots',
   OFFLINE_QUEUE: 'offline_queue',
+  KNOWLEDGE_ARTICLES: 'knowledge_articles',
   METADATA: 'db_metadata',
 } as const;
 
@@ -103,7 +106,15 @@ export function openKisanDB(): Promise<IDBDatabase> {
         queueStore.createIndex('action', 'action', { unique: false });
       }
 
-      // 5. Metadata Store
+      // 5. Knowledge Articles Store (Background Sync & Field Cache)
+      if (!db.objectStoreNames.contains(STORES.KNOWLEDGE_ARTICLES)) {
+        const articleStore = db.createObjectStore(STORES.KNOWLEDGE_ARTICLES, { keyPath: 'id' });
+        articleStore.createIndex('category', 'category', { unique: false });
+        articleStore.createIndex('crop', 'crop', { unique: false });
+        articleStore.createIndex('lastUpdated', 'lastUpdated', { unique: false });
+      }
+
+      // 6. Metadata Store
       if (!db.objectStoreNames.contains(STORES.METADATA)) {
         db.createObjectStore(STORES.METADATA, { keyPath: 'key' });
       }
@@ -390,6 +401,76 @@ export async function getLatestWeatherSnapshotDB(district?: string): Promise<Agr
 }
 
 // ==========================================
+// KNOWLEDGE ARTICLES (Background Sync & Field Cache)
+// ==========================================
+
+export async function saveKnowledgeArticleDB(article: AgriKnowledgeArticle): Promise<void> {
+  const db = await openKisanDB();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction([STORES.KNOWLEDGE_ARTICLES], 'readwrite');
+    const store = tx.objectStore(STORES.KNOWLEDGE_ARTICLES);
+    const req = store.put({
+      ...article,
+      isOfflineCached: true,
+      cachedAt: new Date().toISOString(),
+    });
+    req.onsuccess = () => resolve();
+    req.onerror = () => reject(req.error);
+  });
+}
+
+export async function saveBulkKnowledgeArticlesDB(articles: AgriKnowledgeArticle[]): Promise<void> {
+  const db = await openKisanDB();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction([STORES.KNOWLEDGE_ARTICLES], 'readwrite');
+    const store = tx.objectStore(STORES.KNOWLEDGE_ARTICLES);
+    const cachedAt = new Date().toISOString();
+    for (const article of articles) {
+      store.put({
+        ...article,
+        isOfflineCached: true,
+        cachedAt,
+      });
+    }
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => reject(tx.error);
+  });
+}
+
+export async function getAllKnowledgeArticlesDB(): Promise<AgriKnowledgeArticle[]> {
+  const db = await openKisanDB();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction([STORES.KNOWLEDGE_ARTICLES], 'readonly');
+    const store = tx.objectStore(STORES.KNOWLEDGE_ARTICLES);
+    const req = store.getAll();
+    req.onsuccess = () => resolve(req.result || []);
+    req.onerror = () => reject(req.error);
+  });
+}
+
+export async function getKnowledgeArticleByIdDB(id: string): Promise<AgriKnowledgeArticle | null> {
+  const db = await openKisanDB();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction([STORES.KNOWLEDGE_ARTICLES], 'readonly');
+    const store = tx.objectStore(STORES.KNOWLEDGE_ARTICLES);
+    const req = store.get(id);
+    req.onsuccess = () => resolve(req.result || null);
+    req.onerror = () => reject(req.error);
+  });
+}
+
+export async function clearKnowledgeArticlesDB(): Promise<void> {
+  const db = await openKisanDB();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction([STORES.KNOWLEDGE_ARTICLES], 'readwrite');
+    const store = tx.objectStore(STORES.KNOWLEDGE_ARTICLES);
+    const req = store.clear();
+    req.onsuccess = () => resolve();
+    req.onerror = () => reject(req.error);
+  });
+}
+
+// ==========================================
 // DATABASE METADATA & STATS
 // ==========================================
 
@@ -397,7 +478,7 @@ export async function getDatabaseStats(): Promise<DatabaseStats> {
   const db = await openKisanDB();
   return new Promise((resolve, reject) => {
     const tx = db.transaction(
-      [STORES.TICKETS, STORES.FARMER_NOTES, STORES.WEATHER_SNAPSHOTS, STORES.OFFLINE_QUEUE],
+      [STORES.TICKETS, STORES.FARMER_NOTES, STORES.WEATHER_SNAPSHOTS, STORES.OFFLINE_QUEUE, STORES.KNOWLEDGE_ARTICLES],
       'readonly'
     );
 
@@ -405,6 +486,7 @@ export async function getDatabaseStats(): Promise<DatabaseStats> {
     const notesReq = tx.objectStore(STORES.FARMER_NOTES).count();
     const weatherReq = tx.objectStore(STORES.WEATHER_SNAPSHOTS).count();
     const queueReq = tx.objectStore(STORES.OFFLINE_QUEUE).count();
+    const articlesReq = tx.objectStore(STORES.KNOWLEDGE_ARTICLES).count();
 
     tx.oncomplete = () => {
       resolve({
@@ -412,6 +494,7 @@ export async function getDatabaseStats(): Promise<DatabaseStats> {
         notesCount: notesReq.result || 0,
         weatherSnapshotsCount: weatherReq.result || 0,
         offlineQueueCount: queueReq.result || 0,
+        knowledgeArticlesCount: articlesReq.result || 0,
         lastSyncedAt: localStorage.getItem('ks_last_db_sync') || new Date().toISOString(),
         databaseName: DB_NAME,
         version: DB_VERSION,
